@@ -40,43 +40,43 @@ export function PulseWaveform({
 
     const palette = (() => {
       if (variant === 'alert') {
-        const primary = isLatte ? '#b24a5f' : '#f87171';
+        const primary = isLatte ? '#9e374c' : '#f87171';
         return {
           primary,
-          secondary: isLatte ? 'rgba(178, 74, 95, 0.24)' : 'rgba(248, 113, 113, 0.28)',
-          fill: isLatte ? 'rgba(178, 74, 95, 0.08)' : 'rgba(248, 113, 113, 0.09)',
+          secondary: isLatte ? 'rgba(158, 55, 76, 0.28)' : 'rgba(248, 113, 113, 0.28)',
+          fill: isLatte ? 'rgba(158, 55, 76, 0.09)' : 'rgba(248, 113, 113, 0.09)',
           dot: primary,
         };
       }
       if (variant === 'caution') {
-        const primary = isLatte ? '#a87424' : '#fbbf24';
+        const primary = isLatte ? '#8f5e14' : '#fbbf24';
         return {
           primary,
-          secondary: isLatte ? 'rgba(168, 116, 36, 0.24)' : 'rgba(251, 191, 36, 0.26)',
-          fill: isLatte ? 'rgba(168, 116, 36, 0.07)' : 'rgba(251, 191, 36, 0.08)',
+          secondary: isLatte ? 'rgba(143, 94, 20, 0.26)' : 'rgba(251, 191, 36, 0.26)',
+          fill: isLatte ? 'rgba(143, 94, 20, 0.08)' : 'rgba(251, 191, 36, 0.08)',
           dot: primary,
         };
       }
       if (variant === 'idle') {
-        const primary = isLatte ? '#747991' : '#64748b';
+        const primary = isLatte ? '#565b73' : '#64748b';
         return {
           primary,
-          secondary: isLatte ? 'rgba(116, 121, 145, 0.22)' : 'rgba(100, 116, 139, 0.25)',
-          fill: 'rgba(116, 121, 145, 0.05)',
+          secondary: isLatte ? 'rgba(86, 91, 115, 0.24)' : 'rgba(100, 116, 139, 0.25)',
+          fill: 'rgba(86, 91, 115, 0.06)',
           dot: primary,
         };
       }
-      const primary = isLatte ? '#2a7d88' : '#22d3ee';
+      const primary = isLatte ? '#1e6b75' : '#22d3ee';
       return {
         primary,
-        secondary: isLatte ? 'rgba(60, 143, 161, 0.24)' : 'rgba(52, 211, 153, 0.30)',
-        fill: isLatte ? 'rgba(42, 125, 136, 0.08)' : 'rgba(34, 211, 238, 0.08)',
+        secondary: isLatte ? 'rgba(43, 122, 139, 0.28)' : 'rgba(52, 211, 153, 0.30)',
+        fill: isLatte ? 'rgba(30, 107, 117, 0.09)' : 'rgba(34, 211, 238, 0.08)',
         dot: primary,
       };
     })();
 
-    const gridColor = isLatte ? 'rgba(116, 121, 145, 0.18)' : 'rgba(37, 50, 68, 0.52)';
-    const baselineColor = isLatte ? 'rgba(89, 94, 120, 0.28)' : 'rgba(50, 67, 89, 0.65)';
+    const gridColor = isLatte ? 'rgba(86, 91, 115, 0.22)' : 'rgba(37, 50, 68, 0.52)';
+    const baselineColor = isLatte ? 'rgba(62, 67, 90, 0.34)' : 'rgba(50, 67, 89, 0.65)';
 
     const resize = () => {
       const parent = canvas.parentElement;

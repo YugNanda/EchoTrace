@@ -51,14 +51,14 @@ export function OverviewPage() {
   const chartColors =
     theme === 'catppuccin-latte'
       ? {
-          grid: '#c5cbd8',
-          axis: '#595e78',
-          cyan: '#2a7d88',
-          critical: '#b24a5f',
-          warning: '#a87424',
-          tooltipBg: '#eceef3',
-          tooltipBorder: '#c5cbd8',
-          tooltipText: '#3f4359',
+          grid: '#abb3c4',
+          axis: '#3e435a',
+          cyan: '#1e6b75',
+          critical: '#9e374c',
+          warning: '#8f5e14',
+          tooltipBg: '#d5dae4',
+          tooltipBorder: '#969fb3',
+          tooltipText: '#262a3b',
         }
       : {
           grid: '#253244',

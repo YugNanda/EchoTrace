@@ -21,14 +21,14 @@ export function CyberCellPage() {
   const svgPalette =
     theme === 'catppuccin-latte'
       ? {
-          pattern: '#2a7d88',
-          number: '#a87424',
-          case: '#b24a5f',
-          edge: '#b0b7c7',
-          nodeFill: '#eceef3',
-          nodeStroke: '#b0b7c7',
-          title: '#3f4359',
-          sub: '#595e78',
+          pattern: '#1e6b75',
+          number: '#8f5e14',
+          case: '#9e374c',
+          edge: '#969fb3',
+          nodeFill: '#d5dae4',
+          nodeStroke: '#969fb3',
+          title: '#262a3b',
+          sub: '#3e435a',
         }
       : {
           pattern: '#22d3ee',

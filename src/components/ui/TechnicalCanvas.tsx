@@ -55,7 +55,7 @@ export function TechnicalCanvas({
       const crossAlpha = intensity === 'low' ? 0.18 : 0.25;
 
       ctx.strokeStyle = isLatte
-        ? `rgba(116, 121, 145, ${lineAlpha})`
+        ? `rgba(86, 91, 115, ${lineAlpha})`
         : `rgba(37, 50, 68, ${lineAlpha})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -72,7 +72,7 @@ export function TechnicalCanvas({
       ctx.stroke();
 
       ctx.strokeStyle = isLatte
-        ? `rgba(42, 125, 136, ${crossAlpha})`
+        ? `rgba(30, 107, 117, ${crossAlpha})`
         : `rgba(56, 189, 248, ${crossAlpha})`;
       for (let x = gridSize; x < width; x += gridSize * 2) {
         for (let y = gridSize; y < height; y += gridSize * 2) {

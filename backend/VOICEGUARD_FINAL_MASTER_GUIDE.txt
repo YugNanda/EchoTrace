@@ -1,0 +1,498 @@
+================================================================================
+   VOICEGUARD AI - FINAL MASTER BACKEND GUIDE (RUN, USE, TEST, BUILD & SCALE)
+================================================================================
+Project       : VoiceGuard AI – Real-Time Voice Cloning Fraud Detection & Prevention
+Module Built  : PHASE 2 - BACKEND (REST APIs, Database, Real-Time WebSockets, Docker)
+Folder Path   : voiceguard-backend/
+Status        : COMPLETE, SEEDED, TESTED (REST + WebSockets + Security + Tamper Proof)
+
+This is ONE complete master file you can keep for yourself, submit in your
+college report/viva, AND share directly with your teammates building Frontend UI,
+AI/ML voice detection, and Risk Intelligence / Cyber Cell Dashboard.
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+  1. Complete Folder Structure
+  2. How to Run the Backend (Local, Seeded Demo, Docker, PostgreSQL)
+  3. Demo Accounts & Pre-Seeded Fraud Rings
+  4. How to Test Everything (Automated, Swagger UI, PowerShell/cURL, WebSockets)
+  5. How to Use Every Feature (End-to-End API Workflows)
+  6. How to Implement & Extend Features (Step-by-Step Developer Recipes)
+  7. How to Connect With Other Parts for Real-Time Industry Use
+       7A. Frontend UI (React / Next.js / Mobile App)
+       7B. AI/ML Team (Python FastAPI + Deepfake Voice Model + Starter Code)
+       7C. Risk Intelligence / Cyber Cell Dashboard (Graphs, KPIs, Live Feed)
+       7D. UPI / Bank Pre-Payment Hook & 1930 / NCRP Integration
+  8. Real-Time Industry Production Architecture & Security Checklist
+
+================================================================================
+1. COMPLETE FOLDER STRUCTURE
+================================================================================
+Everything lives cleanly inside ONE folder: `voiceguard-backend/`
+
+voiceguard-backend/
+├── package.json                        -> Dependencies & npm scripts
+├── .env.example                        -> Template for environment variables
+├── .env                                -> Local dev config (DO NOT commit to git)
+├── .gitignore                          -> Ignores node_modules, .env, data, audio
+├── Dockerfile                          -> Production container image (Node 22 Alpine)
+├── docker-compose.yml                  -> Backend + optional PostgreSQL 16 stack
+├── README.md                           -> Quick developer overview
+├── VOICEGUARD_BACKEND_TEAM_GUIDE.txt   -> Short team handoff summary
+├── VOICEGUARD_FINAL_MASTER_GUIDE.txt   -> THIS complete master handbook
+├── data/
+│   └── voiceguard.db                   -> Auto-created SQLite DB (14 tables, seeded)
+├── storage/
+│   └── evidence/                       -> Uploaded suspicious voice files (SHA-256)
+├── database/
+│   └── postgres_schema.sql             -> Production PostgreSQL 16 schema
+├── scripts/
+│   ├── seed.js                         -> Loads realistic demo users, scams & rings
+│   ├── verify-backend.js               -> 9-group REST E2E automated test suite
+│   └── test-realtime.js                -> 10-group WebSocket, Security & Tamper tests
+└── src/
+    ├── server.js                       -> HTTP + WebSocket server + graceful shutdown
+    ├── app.js                          -> Express app, Helmet, CORS, Rate Limit, Docs
+    ├── config/
+    │   ├── env.js                      -> Typed environment settings loader
+    │   └── db.js                       -> SQLite connection, WAL mode, 14-table schema
+    ├── middleware/
+    │   ├── auth.js                     -> JWT Bearer auth + RBAC requireRole()
+    │   ├── errorHandler.js             -> Centralized JSON error formatter + ApiError
+    │   ├── rateLimiter.js              -> General API & Auth brute-force rate limiters
+    │   ├── requestLogger.js            -> Structured request logs + X-Request-Id
+    │   ├── upload.js                   -> Multer audio/evidence upload validator (25MB)
+    │   └── validate.js                 -> Zod schema input validation middleware
+    ├── services/
+    │   ├── mlAdapter.js                -> Plug-and-play AI/ML client + local fallback
+    │   ├── nlpPatternService.js        -> English + Hinglish scam pattern analyzer
+    │   ├── riskEngine.js               -> Pre-payment ALLOW/WARN/HOLD/BLOCK scorer
+    │   ├── evidenceService.js          -> SHA-256 tamper-evident hash chain vault
+    │   ├── caseLinker.js               -> Fraud ring correlation & graph clustering
+    │   ├── report1930Service.js        -> Official 1930 / cybercrime.gov.in generator
+    │   ├── auditService.js             -> Immutable security & action audit logger
+    │   └── wsHub.js                    -> Real-time WebSocket hub (/ws/live, /ws/cyber-cell)
+    ├── routes/
+    │   ├── index.js                    -> Aggregates all routes under /api/v1
+    │   ├── health.routes.js            -> /health, /health/ready, /health/ml-status
+    │   ├── auth.routes.js              -> Register, login, refresh rotation, logout
+    │   ├── users.routes.js             -> User profile, safe limits, protection stats
+    │   ├── analysis.routes.js          -> Audio upload, transcript scan, live chunks, webhook
+    │   ├── family.routes.js            -> Family safe words, challenge Q&A, callback OTP
+    │   ├── payments.routes.js          -> Pre-payment risk check & watchlist lookup
+    │   ├── evidence.routes.js          -> Evidence list, attach, download, SHA-256 verify
+    │   ├── incidents.routes.js         -> Incident filing, 1930 JSON/TXT dossier, escalate
+    │   ├── cyberCell.routes.js         -> Officer KPIs, triage queue, graph, clusters, logs
+    │   └── ml.routes.js                -> AI/ML model evaluation metrics & active model
+    ├── docs/
+    │   └── openapi.js                  -> Complete OpenAPI 3.0 specification
+    └── utils/
+        ├── crypto.js                   -> IDs, SHA-256, OTP generator, phone/UPI normalizer
+        ├── jwt.js                      -> Sign/verify JWT access & refresh tokens
+        └── logger.js                   -> Structured JSON (prod) / readable (dev) logger
+
+================================================================================
+2. HOW TO RUN THE BACKEND
+================================================================================
+
+--- A) Local Development (Fastest - Zero External DB Needed) ---
+Requirements: Node.js 22+
+
+  1. Go into the backend folder:
+       cd voiceguard-backend
+
+  2. Install dependencies (already done once, run again only on a new PC):
+       npm install
+
+  3. Load realistic demo data (users, family, scans, 2 fraud rings, ML metrics):
+       npm run seed
+
+  4. Start the server (auto-reloads on code changes):
+       npm run dev
+
+  5. Open in browser:
+       Server Status  : http://localhost:5000
+       Swagger Docs   : http://localhost:5000/api-docs
+       OpenAPI Spec   : http://localhost:5000/api-docs.json
+       Health Check   : http://localhost:5000/api/v1/health
+
+--- B) Production Mode (Node.js) ---
+  1. Copy `.env.example` to `.env` and update ALL secrets (`JWT_ACCESS_SECRET`,
+     `JWT_REFRESH_SECRET`, `ML_WEBHOOK_SECRET`, `CORS_ORIGINS`, `NODE_ENV=production`).
+  2. Run:
+       npm start
+
+--- C) Docker Deployment (SQLite Mode) ---
+       docker compose up --build
+
+--- D) Docker Deployment With PostgreSQL 16 ---
+       docker compose --profile postgres up --build
+  This auto-loads `database/postgres_schema.sql` into PostgreSQL on first boot.
+
+================================================================================
+3. DEMO ACCOUNTS & PRE-SEEDED DATA
+================================================================================
+After `npm run seed`, these ready accounts exist in `data/voiceguard.db`:
+
+  Role                 | Email                     | Password
+  ---------------------|---------------------------|--------------
+  Citizen 1            | aarav@voiceguard.demo     | Demo@12345
+  Citizen 2            | priya@voiceguard.demo     | Demo@12345
+  Cyber Cell Officer   | officer@voiceguard.demo   | Officer@12345
+  Admin                | admin@voiceguard.demo     | Officer@12345
+
+Pre-Seeded Test Data You Can Demo Immediately:
+  - Trusted Brother (Rohan) Safe Word       : bluemango
+  - Trusted Brother Challenge Answer        : bruno
+  - Pre-seeded Flagged Mule UPI (Watchlist) : mulehelp99@okaxis
+  - Pre-seeded Flagged Phone (Watchlist)    : +919898765432
+  - Fraud Ring 1 (RING-001)                 : Family emergency voice-clone scam (Mumbai & Delhi)
+  - Fraud Ring 2 (RING-002)                 : Digital arrest CBI/customs scam (Mumbai & Pune)
+  - Pre-seeded ML Evaluations               : AASIST-Lite v1.0 & RawNet3-HindiGuard v1.2
+
+================================================================================
+4. HOW TO TEST EVERYTHING
+================================================================================
+
+--- A) Run Automated Test Suites (Recommended First!) ---
+Inside `voiceguard-backend/`:
+
+  Run BOTH suites together:
+       npm run test:all
+
+  Or run individually:
+       npm run verify          -> 9 E2E REST tests (Auth, Voice, Live, Family,
+                                  Payments, Incidents, Evidence, 1930, Cyber Cell, ML)
+       npm run test:realtime   -> 10 Real-Time, WebSocket, Security & Tamper tests
+                                  (Swagger load, Zod validation, refresh rotation,
+                                   logout revocation, 5-try brute-force lockout,
+                                   WS RBAC 403, live /ws/live alerts, live
+                                   /ws/cyber-cell NEW_INCIDENT push, disk-level
+                                   audio tampering detection, invalid webhook 401)
+
+  Both test scripts use isolated temporary SQLite databases and clean up after
+  themselves, so they never damage your seeded demo database.
+
+--- B) Interactive Testing via Swagger UI (No Coding Needed) ---
+  1. Start server with `npm run dev`.
+  2. Open `http://localhost:5000/api-docs`.
+  3. Open `POST /auth/login` -> "Try it out" -> enter `aarav@voiceguard.demo` / `Demo@12345`.
+  4. Copy `data.tokens.accessToken`.
+  5. Click the green "Authorize" button at top right -> paste the token -> click Authorize.
+  6. Now click "Try it out" on ANY endpoint!
+
+--- C) Quick PowerShell Test Commands ---
+  # 1. Check Server Health
+  Invoke-RestMethod http://localhost:5000/api/v1/health
+
+  # 2. Check ML Connection Status
+  Invoke-RestMethod http://localhost:5000/api/v1/health/ml-status
+
+  # 3. Login & Save JWT Token
+  $login = Invoke-RestMethod -Method Post http://localhost:5000/api/v1/auth/login `
+    -ContentType "application/json" `
+    -Body '{"email":"aarav@voiceguard.demo","password":"Demo@12345"}'
+  $token = $login.data.tokens.accessToken
+
+  # 4. Test Hinglish Scam Transcript Analysis
+  Invoke-RestMethod -Method Post http://localhost:5000/api/v1/analysis/transcript `
+    -Headers @{ Authorization = "Bearer $token" } `
+    -ContentType "application/json" `
+    -Body '{"transcript":"Bhai urgent accident hospital mein hoon jaldi Rs 40000 UPI bhej do papa ko mat batana","callerPhone":"9898765432"}'
+
+  # 5. Check Watchlist Before Paying
+  Invoke-RestMethod "http://localhost:5000/api/v1/payments/watchlist-check?upiId=mulehelp99@okaxis" `
+    -Headers @{ Authorization = "Bearer $token" }
+
+  # 6. Test Officer Cyber Cell Overview
+  $off = Invoke-RestMethod -Method Post http://localhost:5000/api/v1/auth/login `
+    -ContentType "application/json" `
+    -Body '{"email":"officer@voiceguard.demo","password":"Officer@12345"}'
+  Invoke-RestMethod http://localhost:5000/api/v1/cyber-cell/dashboard/overview `
+    -Headers @{ Authorization = "Bearer $($off.data.tokens.accessToken)" }
+
+  # 7. Test Fraud Ring Clusters
+  Invoke-RestMethod http://localhost:5000/api/v1/cyber-cell/clusters `
+    -Headers @{ Authorization = "Bearer $($off.data.tokens.accessToken)" }
+
+--- D) Testing WebSockets Manually (wscat / Postman / Browser Console) ---
+  In browser DevTools Console (or Postman WebSocket tab):
+
+  // Live Call Alert Stream:
+  const ws = new WebSocket("ws://localhost:5000/ws/live?sessionId=YOUR_SESSION_ID&token=YOUR_JWT");
+  ws.onmessage = (e) => console.log("LIVE EVENT:", JSON.parse(e.data));
+  ws.onopen = () => ws.send(JSON.stringify({ type: "PING" }));
+
+  // Cyber Cell Officer Live Incident Feed:
+  const offWs = new WebSocket("ws://localhost:5000/ws/cyber-cell?token=OFFICER_JWT");
+  offWs.onmessage = (e) => console.log("CYBER CELL ALERT:", JSON.parse(e.data));
+
+================================================================================
+5. HOW TO USE EVERY FEATURE (REAL-WORLD FLOW)
+================================================================================
+
+Step 1 - User Signup / Login & Forgot Password (Single 6-Digit OTP)
+  POST /api/v1/auth/register         -> Create account & receive JWT tokens
+  POST /api/v1/auth/login            -> Returns accessToken (2h) + refreshToken (7d)
+  POST /api/v1/auth/refresh          -> Rotates refresh token for new JWT pair
+  POST /api/v1/auth/logout           -> Revokes active refresh token(s)
+  POST /api/v1/auth/forgot-password  -> Sends a SINGLE 6-digit OTP (SHA-256 hashed,
+                                        10 min expiry, max 5 attempts, invalidates
+                                        any previous OTP, anti-enumeration safe)
+  POST /api/v1/auth/verify-reset-otp -> Validates the 6-digit OTP before password step
+  POST /api/v1/auth/reset-password   -> Resets password, consumes OTP (single-use),
+                                        and revokes ALL old JWT refresh sessions!
+
+  Professional Non-Popup Toast Demo UI (ZERO browser alert() dialogs!):
+    Open http://localhost:5000/auth-demo while the server is running.
+    Features animated toast notifications, Auto-Fill OTP badge, 6-box digit input
+    with paste support, 10-minute countdown timer, and live JWT payload viewer.
+
+Step 2 - Setup Family Identity Protection
+  POST /api/v1/family  -> Save trusted relatives with secret safe word + Q&A.
+  POST /api/v1/family/:id/verify -> Verify caller during suspicious call!
+    - Wrong answer returns 403 IDENTITY_MISMATCH warning.
+    - After 5 wrong tries, locks for 15 minutes (423 VERIFICATION_LOCKED).
+  POST /api/v1/family/:id/challenge/otp -> Generates 6-digit out-of-band OTP.
+    (Dev mode returns `demoOtp` in JSON so you can demo without SMS cost.)
+  POST /api/v1/family/:id/challenge/confirm -> Marks active call session verified!
+
+Step 3 - Scan Voice Recording OR Live Call
+  A) Recorded Audio : POST /api/v1/analysis/upload (multipart: field "audio")
+  B) Text/Chat Note : POST /api/v1/analysis/transcript
+  C) Live Call Flow :
+       POST /api/v1/analysis/sessions/start
+       -> Connect WS /ws/live?sessionId=<id>&token=<jwt>
+       -> Loop POST /api/v1/analysis/sessions/:id/chunk (audioBase64 / transcript)
+       -> Receive real-time CHUNK_ANALYZED & FRAUD_ALERT over WebSocket!
+       -> POST /api/v1/analysis/sessions/:id/end
+
+Step 4 - Pre-Payment Risk Check (STOP FRAUD BEFORE MONEY LEAVES!)
+  POST /api/v1/payments/assess
+  Inputs : sessionId, payeeUpiId, payeePhone, amountInr, isNewPayee, callerClaimedUrgency
+  Output :
+    - riskScore (0..100)
+    - decision:
+        0-34   -> ALLOW (low risk)
+        35-59  -> WARN  (verify via callback)
+        60-79  -> HOLD  (pause 15 min + family challenge)
+        80-100 -> BLOCK (do NOT pay! report to 1930)
+    - reasons[], recommendedSteps[], watchlistHits[], scoreBreakdown{}
+
+Step 5 - File Incident, Seal Evidence & Generate 1930 Report
+  POST /api/v1/incidents
+    Automatically does 4 things in one call:
+    1. Auto-attaches call audio, ML report & transcript into SHA-256 hash chain
+    2. Adds suspect phone/UPI/bank/audio hash into `fraud_watchlist`
+    3. Runs automated Case Linker & assigns Fraud Ring Cluster ID if matched
+    4. Pushes real-time `NEW_INCIDENT` WebSocket alert to all Cyber Cell officers!
+
+  Verify Evidence Integrity:
+    GET /api/v1/evidence/incident/:incidentId/verify
+    Returns `chainIntact: true` (or catches `MODIFIED_ON_DISK` if even 1 byte changes!).
+
+  Export 1930 / cybercrime.gov.in Dossier:
+    GET /api/v1/incidents/:id/1930-dossier              (JSON + printable text)
+    GET /api/v1/incidents/:id/1930-dossier?format=text  (downloadable .txt)
+
+  Escalate to 1930 / NCRP:
+    POST /api/v1/incidents/:id/escalate-1930
+    Locks dossier snapshot into evidence chain & records NCRP reference number.
+
+Step 6 - Cyber Cell Officer Investigation & Fraud Ring Tracking
+  All `/api/v1/cyber-cell/*` routes require CYBER_CELL_OFFICER or ADMIN role.
+    GET   /api/v1/cyber-cell/dashboard/overview  -> KPIs, hotspots, tactics, watchlist
+    GET   /api/v1/cyber-cell/incidents           -> Filter by status/severity/city/q
+    PATCH /api/v1/cyber-cell/incidents/:id       -> Assign officer & update status
+    POST  /api/v1/cyber-cell/incidents/:id/notes -> Save internal officer notes
+    GET   /api/v1/cyber-cell/graph/links         -> { nodes, edges } for graph UI
+    GET   /api/v1/cyber-cell/clusters            -> RING-001, RING-002 grouped cases
+    POST  /api/v1/cyber-cell/graph/rebuild       -> Re-index all case links
+    GET   /api/v1/cyber-cell/watchlist           -> Manage repeat mule indicators
+    GET   /api/v1/cyber-cell/audit-logs          -> Full immutable security trail
+
+Step 7 - AI/ML Model Evaluation Tracking
+    POST  /api/v1/ml/evaluations                 -> Log accuracy, F1, EER, ROC-AUC, latency
+    GET   /api/v1/ml/evaluations                 -> Compare model versions on dashboard
+    PATCH /api/v1/ml/evaluations/:id/activate    -> Promote best model to active
+
+================================================================================
+6. HOW TO IMPLEMENT & EXTEND FEATURES (FOR FUTURE UPGRADES)
+================================================================================
+
+1. Add New Scam Languages / Keywords (e.g., Marathi, Tamil, Telugu, Bengali)
+   - Edit `src/services/nlpPatternService.js` -> add phrases inside `PATTERN_RULES`.
+   - Changes take effect immediately with zero schema change.
+
+2. Add Real SMS / WhatsApp Out-of-Band OTP Gateway (Twilio / MSG91 / Gupshup)
+   - In `src/routes/family.routes.js` inside `POST /:id/challenge/otp`:
+     Send `otp` to `contact.phone` via Twilio/MSG91 SDK.
+   - Set `NODE_ENV=production` in `.env` so `demoOtp` is automatically hidden!
+
+3. Move Audio Evidence to Cloud Object Storage (AWS S3 / Cloudflare R2 / GCS)
+   - Replace `multer.diskStorage` in `src/middleware/upload.js` with S3/R2 upload
+     while keeping the exact same `sha256_hash` computation before uploading.
+   - Enable S3 Object Lock (WORM) for court-admissible immutable evidence storage.
+
+4. Switch From SQLite to Managed PostgreSQL (RDS / Supabase / Render / Neon)
+   - Run `database/postgres_schema.sql` on your PostgreSQL database.
+   - Swap `DatabaseSync` calls in `src/config/db.js` to a `pg` connection pool
+     (all SQL is already standard relational SQL using parameterized queries!).
+
+5. Multi-Server Horizontal WebSocket Scaling (Redis Pub/Sub)
+   - When running multiple backend containers behind a load balancer, replace
+     the in-memory Maps in `src/services/wsHub.js` with Redis Pub/Sub channels
+     (`live:{sessionId}` and `cyber-cell:alerts`).
+
+6. Add Real Bank / NPCI / Telecom Integrations
+   - Add new service adapters inside `src/services/` (e.g., `telecomAdapter.js`
+     for STIR/SHAKEN or caller reputation, `ncrpAdapter.js` for official API
+     filing once authorized by MHA/I4C).
+
+================================================================================
+7. HOW TO CONNECT WITH OTHER PARTS FOR REAL-TIME INDUSTRY USE
+================================================================================
+
+--- 7A. CONNECTING FRONTEND UI (React / Next.js / React Native / Flutter) ---
+Example Frontend Service Helper (api.js):
+
+  const API_BASE = "http://localhost:5000/api/v1";
+
+  export async function apiRequest(path, { method = "GET", body, token, isForm } = {}) {
+    const res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers: {
+        ...(isForm ? {} : { "Content-Type": "application/json" }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error?.message || "API Error");
+    return data;
+  }
+
+  // Example: Upload voice recording from <input type="file" />
+  const form = new FormData();
+  form.append("audio", audioFile);
+  form.append("callerPhone", "+919898765432");
+  form.append("claimedIdentity", "Brother");
+  const result = await apiRequest("/analysis/upload", { method: "POST", body: form, token, isForm: true });
+
+  // Example: Connect live call WebSocket alerts
+  const ws = new WebSocket(`ws://localhost:5000/ws/live?sessionId=${sessionId}&token=${token}`);
+  ws.onmessage = (msg) => {
+    const { event, payload } = JSON.parse(msg.data);
+    if (event === "FRAUD_ALERT") showRedWarningModal(payload);
+  };
+
+In production: Replace `http://localhost:5000` with `https://api.yourdomain.com`
+and `ws://` with `wss://`, and add your deployed frontend domain to `CORS_ORIGINS`.
+
+--- 7B. CONNECTING AI/ML SERVICE (Python FastAPI + Deepfake Detector) ---
+Backend ALREADY calls your ML server if `ML_SERVICE_URL` is set in `.env`!
+
+Minimal Python FastAPI starter for your AI/ML teammate (`ml_server.py`):
+
+  from fastapi import FastAPI, Header, HTTPException
+  from pydantic import BaseModel
+  import base64
+
+  app = FastAPI(title="VoiceGuard AI ML Service")
+
+  class VoiceRequest(BaseModel):
+      session_id: str | None = None
+      chunk_index: int | None = None
+      filename: str | None = None
+      mime_type: str = "audio/wav"
+      transcript: str = ""
+      audio_base64: str | None = None
+
+  @app.get("/health")
+  def health():
+      return {"status": "ok", "model": "RawNet3-HindiGuard-v1.2"}
+
+  @app.post("/predict/voice")
+  @app.post("/predict/chunk")
+  def predict(req: VoiceRequest):
+      audio_bytes = base64.b64decode(req.audio_base64) if req.audio_base64 else b""
+      # TODO: Run Whisper ASR + AASIST/RawNet3/Wav2Vec2 spoof detector here
+      clone_prob = 0.91
+      return {
+          "clone_probability": clone_prob,
+          "is_likely_cloned": clone_prob >= 0.6,
+          "confidence": 0.95,
+          "speaker_cluster_id": "spk_cluster_01",
+          "model_version": "rawnet3-v1.2",
+          "transcript": req.transcript,
+          "explanations": ["High-frequency vocoder artifacts detected"]
+      }
+
+Run ML server: `uvicorn ml_server:app --host 0.0.0.0 --port 8000`
+Update backend `.env`:
+  ML_SERVICE_URL=http://localhost:8000
+  ML_SERVICE_API_KEY=your_shared_secret
+Restart backend -> automatically switches from fallback to your real ML model!
+
+For slow/batch GPU jobs, call back into backend asynchronously:
+  POST http://localhost:5000/api/v1/analysis/ml-webhook
+  Header: X-ML-Webhook-Secret: <ML_WEBHOOK_SECRET>
+  Body  : { "sessionId": "...", "cloneProbability": 0.94, "modelVersion": "v1.2" }
+
+--- 7C. CONNECTING CYBER CELL / RISK INTELLIGENCE DASHBOARD ---
+Recommended Frontend Libraries:
+  - KPI Cards & Trends : Recharts / Chart.js
+  - Fraud Ring Graph   : Cytoscape.js / React Flow / D3 Force Graph
+    Feed directly from `GET /api/v1/cyber-cell/graph/links` (`nodes` & `edges`).
+  - Live Alert Ticker  : WebSocket `wss://api.yourdomain.com/ws/cyber-cell?token=<OFFICER_JWT>`
+    Listen for: `NEW_INCIDENT`, `HIGH_RISK_SESSION_ALERT`, `PAYMENT_BLOCKED_ALERT`,
+                `INCIDENT_ESCALATED_1930`, `INCIDENT_UPDATED`.
+
+--- 7D. CONNECTING UPI / PAYMENT APPS & 1930 / NCRP WORKFLOW ---
+  - Pre-Payment Shield: A mobile banking / UPI companion app calls
+    `POST /api/v1/payments/assess` with active `sessionId`, `payeeUpiId`, and
+    `amountInr` BEFORE triggering the UPI PIN screen.
+    If response `decision === "BLOCK"`, the app displays a cooling-off modal
+    and triggers Family Identity Verification (`POST /api/v1/family/:id/verify`).
+  - 1930 / NCRP Filing: Once fraud is suspected, call
+    `GET /api/v1/incidents/:id/1930-dossier?format=text` to give the victim an
+    exact copy-paste ready sheet for calling `1930` or submitting on
+    `https://cybercrime.gov.in`, and lock it using `POST /api/v1/incidents/:id/escalate-1930`.
+
+================================================================================
+8. REAL-TIME INDUSTRY PRODUCTION ARCHITECTURE & SECURITY CHECKLIST
+================================================================================
+
+Recommended Cloud Architecture:
+  [Web / Mobile Apps]
+          |  HTTPS + WSS (TLS 1.3)
+          v
+  [Cloudflare / WAF + Load Balancer (Nginx / AWS ALB)]
+          |
+          +--> [VoiceGuard Backend API Containers (Node 22, Docker)]
+          |         |---> [Managed PostgreSQL 16 (Multi-AZ backups)]
+          |         |---> [Redis (Rate Limits + WS Pub/Sub + Job Queue)]
+          |         |---> [S3 / R2 Object Lock Storage (Audio Evidence)]
+          |         +---> [Internal Private Network: Python GPU ML Service]
+          |
+          +--> [SMS / WhatsApp OTP Gateway (Twilio / MSG91)]
+
+Go-Live Security Checklist:
+  [ ] Set NODE_ENV=production
+  [ ] Rotate JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, ML_WEBHOOK_SECRET (64+ char random)
+  [ ] Set exact CORS_ORIGINS (never '*' in production)
+  [ ] Enable HTTPS / TLS 1.3 everywhere (including WSS for WebSockets)
+  [ ] Disable demo seed accounts before real citizen onboarding
+  [ ] Store uploaded audio encrypted at rest with immutable WORM retention policy
+  [ ] Upgrade multer 1.x -> 2.x during next maintenance cycle (optional hardening)
+  [ ] Monitor `/api/v1/health`, `/api/v1/health/ready`, and `/api/v1/health/ml-status`
+  [ ] Stream structured JSON logs to Grafana Loki / CloudWatch / Datadog
+  [ ] Review immutable `audit_logs` regularly for suspicious admin/officer access
+
+================================================================================
+Quick Reminder:
+  Start server   : cd voiceguard-backend && npm run dev
+  Run all tests  : cd voiceguard-backend && npm run test:all
+  API Docs       : http://localhost:5000/api-docs
+================================================================================

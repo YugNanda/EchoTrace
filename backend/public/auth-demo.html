@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceGuard AI — JWT Auth &amp; Password Reset</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --surface: #0f172a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    /* Professional Toast Notification Container (replaces browser alert()) */
+    #toast-container {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 9999;
+      width: min(390px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      background: rgba(17, 24, 39, 0.96);
+      border: 1px solid #334155;
+      border-left: 4px solid var(--primary);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(12px);
+      animation: slideIn 0.28s ease-out;
+      position: relative;
+      overflow: hidden;
+    }
+    .toast.success { border-left-color: var(--success); }
+    .toast.warning { border-left-color: var(--warning); }
+    .toast.error   { border-left-color: var(--danger); }
+    .toast.info    { border-left-color: var(--primary); }
+    .toast.hiding  { animation: slideOut 0.22s ease-in forwards; }
+    .toast-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .toast-title { font-size: 13.5px; font-weight: 600; color: #f8fafc; }
+    .toast-close {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+      padding: 0 4px;
+    }
+    .toast-close:hover { color: #fff; }
+    .toast-msg { font-size: 12.5px; color: #cbd5e1; line-height: 1.45; }
+    .toast-otp-box {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0b1120;
+      border: 1px dashed #3b82f6;
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    .toast-otp-code {
+      font-family: "Courier New", monospace;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 6px;
+      color: #60a5fa;
+    }
+    .toast-otp-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toast-otp-btn:hover { background: var(--primary-hover); }
+    .toast-progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 2px;
+      background: currentColor;
+      opacity: 0.45;
+      width: 100%;
+      transform-origin: left;
+      animation: shrink linear forwards;
+    }
+    @keyframes slideIn {
+      from { transform: translateX(110%); opacity: 0; }
+      to   { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes slideOut {
+      from { transform: translateX(0); opacity: 1; }
+      to   { transform: translateX(110%); opacity: 0; }
+    }
+    @keyframes shrink {
+      from { transform: scaleX(1); }
+      to   { transform: scaleX(0); }
+    }
+
+    /* Main Card */
+    .shell {
+      width: 100%;
+      max-width: 470px;
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+    }
+    .brand h1 { font-size: 19px; font-weight: 700; }
+    .brand p  { font-size: 12px; color: var(--muted); }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 22px;
+      border: 1px solid var(--card-border);
+    }
+    .tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 9px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    input[type="email"], input[type="password"], input[type="text"] {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus { border-color: var(--primary); }
+
+    .btn {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+    }
+    .btn-secondary:hover { background: #334155; }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+
+    .otp-inputs {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .otp-digit {
+      height: 50px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: 700;
+      font-family: "Courier New", monospace;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: var(--surface);
+      color: #fff;
+      outline: none;
+    }
+    .otp-digit:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(59,130,246,0.25); }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: #60a5fa;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+    .link-btn:hover { text-decoration: underline; }
+
+    .inline-banner {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+    }
+    .inline-banner.show { display: block; }
+    .inline-banner.info { background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.35); color: #bfdbfe; }
+    .inline-banner.success { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.35); color: #a7f3d0; }
+    .inline-banner.error { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.35); color: #fecaca; }
+
+    .jwt-box {
+      margin-top: 16px;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      display: none;
+    }
+    .jwt-box.show { display: block; }
+    .jwt-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+    .jwt-pre {
+      font-family: "Courier New", monospace;
+      font-size: 11px;
+      color: #93c5fd;
+      word-break: break-all;
+      background: #0b1120;
+      padding: 8px;
+      border-radius: 6px;
+      max-height: 92px;
+      overflow-y: auto;
+      margin-bottom: 8px;
+    }
+    .steps-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .step-pill {
+      flex: 1;
+      height: 4px;
+      border-radius: 99px;
+      background: #1e293b;
+      transition: background 0.2s;
+    }
+    .step-pill.done { background: var(--primary); }
+    .footer-note {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .footer-note a { color: #60a5fa; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <!-- Professional In-App Alert / Toast Stack (zero browser alert() popups) -->
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <main class="shell">
+    <div class="brand">
+      <div class="logo">VG</div>
+      <div>
+        <h1>VoiceGuard AI Security</h1>
+        <p>JWT Session Auth &amp; Single 6-Digit OTP Recovery</p>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="login">JWT Sign In</button>
+      <button class="tab" data-tab="forgot">Forgot Password</button>
+    </div>
+
+    <!-- TAB 1: JWT LOGIN -->
+    <section id="panel-login" class="panel active">
+      <div id="login-banner" class="inline-banner"></div>
+      <form id="login-form">
+        <label for="login-email">Email Address</label>
+        <input id="login-email" type="email" value="aarav@voiceguard.demo" required />
+
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" value="Demo@12345" required />
+
+        <div class="meta-row">
+          <span>Demo: <code>aarav@voiceguard.demo</code></span>
+          <button type="button" class="link-btn" id="goto-forgot">Forgot password?</button>
+        </div>
+
+        <button class="btn" type="submit" id="login-btn">Sign In with JWT</button>
+      </form>
+
+      <div id="jwt-box" class="jwt-box">
+        <div class="jwt-label">Active JWT Access Token</div>
+        <div id="jwt-token" class="jwt-pre"></div>
+        <div class="jwt-label">Decoded Payload</div>
+        <div id="jwt-payload" class="jwt-pre"></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" id="btn-me">Verify /me</button>
+          <button type="button" class="btn btn-secondary" id="btn-refresh">Rotate Token</button>
+          <button type="button" class="btn btn-secondary" id="btn-logout">Logout</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FORGOT PASSWORD (SINGLE 6-DIGIT OTP) -->
+    <section id="panel-forgot" class="panel">
+      <div class="steps-bar">
+        <div class="step-pill done" id="pill-1"></div>
+        <div class="step-pill" id="pill-2"></div>
+        <div class="step-pill" id="pill-3"></div>
+      </div>
+      <div id="forgot-banner" class="inline-banner"></div>
+
+      <!-- Step 1: Request single 6-digit OTP -->
+      <form id="step1-form">
+        <label for="reset-email">Registered Email Address</label>
+        <input id="reset-email" type="email" value="aarav@voiceguard.demo" placeholder="you@example.com" required />
+        <button class="btn" type="submit" id="send-otp-btn">Send Single 6-Digit OTP</button>
+      </form>
+
+      <!-- Step 2: Verify 6-digit OTP -->
+      <form id="step2-form" style="display:none;">
+        <label>Enter 6-Digit Verification OTP</label>
+        <div class="otp-inputs" id="otp-inputs">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 1" />
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2" />
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 3" />
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 4" />
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 5" />
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 6" />
+        </div>
+        <div class="meta-row">
+          <span id="otp-timer">Expires in 10:00</span>
+          <button type="button" class="link-btn" id="resend-otp-btn">Resend new OTP</button>
+        </div>
+        <button class="btn" type="submit" id="verify-otp-btn">Verify OTP</button>
+      </form>
+
+      <!-- Step 3: Set New Password -->
+      <form id="step3-form" style="display:none;">
+        <label for="new-password">New Password (min 8 characters)</label>
+        <input id="new-password" type="password" minlength="8" placeholder="Enter strong new password" required />
+        <label for="confirm-password">Confirm New Password</label>
+        <input id="confirm-password" type="password" minlength="8" placeholder="Re-enter new password" required />
+        <button class="btn" type="submit" id="reset-pass-btn">Reset Password &amp; Revoke Old Sessions</button>
+      </form>
+    </section>
+
+    <p class="footer-note">
+      No browser <code>alert()</code> popups used · Interactive Docs: <a href="/api-docs" target="_blank">/api-docs</a>
+    </p>
+  </main>
+
+  <script>
+    const API = '/api/v1/auth';
+    let state = {
+      accessToken: null,
+      refreshToken: null,
+      resetEmail: '',
+      verifiedOtp: '',
+      timerHandle: null,
+    };
+
+    // Professional in-app notification alert (replaces JS window.alert())
+    function showAlertToast({ type = 'info', title, message, otp = null, duration = 7000 }) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+
+      const head = document.createElement('div');
+      head.className = 'toast-head';
+      const t = document.createElement('span');
+      t.className = 'toast-title';
+      t.textContent = title;
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'toast-close';
+      closeBtn.setAttribute('aria-label', 'Dismiss');
+      closeBtn.textContent = '×';
+      closeBtn.onclick = () => dismissToast(el);
+      head.append(t, closeBtn);
+
+      const msg = document.createElement('div');
+      msg.className = 'toast-msg';
+      msg.textContent = message;
+
+      el.append(head, msg);
+
+      // Single 6-digit OTP action card inside toast
+      if (otp) {
+        const box = document.createElement('div');
+        box.className = 'toast-otp-box';
+        const code = document.createElement('span');
+        code.className = 'toast-otp-code';
+        code.textContent = otp;
+        const fillBtn = document.createElement('button');
+        fillBtn.type = 'button';
+        fillBtn.className = 'toast-otp-btn';
+        fillBtn.textContent = 'Auto-Fill';
+        fillBtn.onclick = () => {
+          fillOtpDigits(otp);
+          navigator.clipboard?.writeText(otp).catch(() => {});
+          fillBtn.textContent = 'Copied!';
+          setTimeout(() => (fillBtn.textContent = 'Auto-Fill'), 1500);
+        };
+        box.append(code, fillBtn);
+        el.appendChild(box);
+      }
+
+      const bar = document.createElement('div');
+      bar.className = 'toast-progress';
+      bar.style.animationDuration = `${duration}ms`;
+      el.appendChild(bar);
+
+      container.prepend(el);
+      const timer = setTimeout(() => dismissToast(el), duration);
+      el._timer = timer;
+    }
+
+    function dismissToast(el) {
+      if (!el || el.classList.contains('hiding')) return;
+      clearTimeout(el._timer);
+      el.classList.add('hiding');
+      setTimeout(() => el.remove(), 240);
+    }
+
+    function setBanner(id, type, text) {
+      const b = document.getElementById(id);
+      if (!text) { b.className = 'inline-banner'; return; }
+      b.className = `inline-banner show ${type}`;
+      b.textContent = text;
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tabName));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${tabName}`));
+    }
+
+    document.querySelectorAll('.tab').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    document.getElementById('goto-forgot').addEventListener('click', () => switchTab('forgot'));
+
+    // Decode JWT payload cleanly for inspection
+    function decodeJwtPayload(token) {
+      try {
+        const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(base64));
+      } catch {
+        return { error: 'Unable to decode token' };
+      }
+    }
+
+    function renderJwtState() {
+      const box = document.getElementById('jwt-box');
+      if (!state.accessToken) { box.classList.remove('show'); return; }
+      box.classList.add('show');
+      document.getElementById('jwt-token').textContent = state.accessToken;
+      document.getElementById('jwt-payload').textContent = JSON.stringify(decodeJwtPayload(state.accessToken), null, 2);
+    }
+
+    // OTP 6-digit box UX
+    const digits = [...document.querySelectorAll('.otp-digit')];
+    function getOtpValue() { return digits.map((d) => d.value).join(''); }
+    function fillOtpDigits(otp) {
+      String(otp).slice(0, 6).split('').forEach((ch, idx) => {
+        if (digits[idx]) digits[idx].value = ch;
+      });
+      digits[Math.min(5, String(otp).length - 1)]?.focus();
+    }
+    digits.forEach((input, idx) => {
+      input.addEventListener('input', () => {
+        input.value = input.value.replace(/\D/g, '').slice(0, 1);
+        if (input.value && idx < 5) digits[idx + 1].focus();
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !input.value && idx > 0) digits[idx - 1].focus();
+      });
+      input.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const text = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+        fillOtpDigits(text);
+      });
+    });
+
+    function startCountdown(seconds) {
+      clearInterval(state.timerHandle);
+      let rem = seconds;
+      const el = document.getElementById('otp-timer');
+      const paint = () => {
+        const m = String(Math.floor(rem / 60)).padStart(2, '0');
+        const s = String(rem % 60).padStart(2, '0');
+        el.textContent = rem > 0 ? `Expires in ${m}:${s}` : 'OTP expired — resend a new code';
+      };
+      paint();
+      state.timerHandle = setInterval(() => {
+        rem--;
+        paint();
+        if (rem <= 0) clearInterval(state.timerHandle);
+      }, 1000);
+    }
+
+    function setForgotStep(step) {
+      document.getElementById('step1-form').style.display = step === 1 ? 'block' : 'none';
+      document.getElementById('step2-form').style.display = step === 2 ? 'block' : 'none';
+      document.getElementById('step3-form').style.display = step === 3 ? 'block' : 'none';
+      document.getElementById('pill-1').classList.toggle('done', step >= 1);
+      document.getElementById('pill-2').classList.toggle('done', step >= 2);
+      document.getElementById('pill-3').classList.toggle('done', step >= 3);
+    }
+
+    async function postJson(url, body, token = null) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error?.message || `Request failed (${res.status})`);
+      return json;
+    }
+
+    // JWT Login handler
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setBanner('login-banner', '', '');
+      const btn = document.getElementById('login-btn');
+      btn.disabled = true;
+      try {
+        const res = await postJson(`${API}/login`, {
+          email: document.getElementById('login-email').value.trim(),
+          password: document.getElementById('login-password').value,
+        });
+        state.accessToken = res.data.tokens.accessToken;
+        state.refreshToken = res.data.tokens.refreshToken;
+        renderJwtState();
+        setBanner('login-banner', 'success', `Signed in as ${res.data.user.fullName} (${res.data.user.role}).`);
+        showAlertToast({
+          type: 'success',
+          title: 'Authenticated with JWT',
+          message: `Welcome back, ${res.data.user.fullName}. Access token expires in 2h.`,
+        });
+      } catch (err) {
+        setBanner('login-banner', 'error', err.message);
+        showAlertToast({ type: 'error', title: 'Sign In Failed', message: err.message });
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btn-me').addEventListener('click', async () => {
+      try {
+        const res = await fetch(`${API}/me`, { headers: { Authorization: `Bearer ${state.accessToken}` } });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error?.message || 'Unauthorized');
+        showAlertToast({
+          type: 'info',
+          title: 'JWT Verified (/auth/me)',
+          message: `${json.data.fullName} · ${json.data.email} (${json.data.role})`,
+        });
+      } catch (err) {
+        showAlertToast({ type: 'error', title: 'Token Invalid', message: err.message });
+      }
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', async () => {
+      try {
+        const res = await postJson(`${API}/refresh`, { refreshToken: state.refreshToken });
+        state.accessToken = res.data.tokens.accessToken;
+        state.refreshToken = res.data.tokens.refreshToken;
+        renderJwtState();
+        showAlertToast({
+          type: 'success',
+          title: 'JWT Token Rotated',
+          message: 'Old refresh token revoked and a new token pair was issued.',
+        });
+      } catch (err) {
+        showAlertToast({ type: 'error', title: 'Refresh Failed', message: err.message });
+      }
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', async () => {
+      try {
+        await postJson(`${API}/logout`, { refreshToken: state.refreshToken }, state.accessToken);
+      } catch {}
+      state.accessToken = null;
+      state.refreshToken = null;
+      renderJwtState();
+      setBanner('login-banner', 'info', 'Logged out and refresh token revoked.');
+      showAlertToast({ type: 'info', title: 'Signed Out', message: 'Your JWT session has been revoked.' });
+    });
+
+    // Step 1: Request single 6-digit OTP
+    async function requestResetOtp() {
+      const email = document.getElementById('reset-email').value.trim();
+      if (!email) return;
+      state.resetEmail = email;
+      const btn = document.getElementById('send-otp-btn');
+      btn.disabled = true;
+      try {
+        const res = await postJson(`${API}/forgot-password`, { email });
+        digits.forEach((d) => (d.value = ''));
+        setForgotStep(2);
+        startCountdown(res.data.expiresInSeconds || 600);
+        setBanner('forgot-banner', 'info', res.data.message);
+        showAlertToast({
+          type: 'info',
+          title: 'Security Verification Code',
+          message: res.data.devOtp
+            ? 'A single 6-digit OTP was generated (old OTP invalidated). Use Auto-Fill or type it below.'
+            : res.data.message,
+          otp: res.data.devOtp || null,
+          duration: 15000,
+        });
+        digits[0].focus();
+      } catch (err) {
+        setBanner('forgot-banner', 'error', err.message);
+        showAlertToast({ type: 'error', title: 'Request Failed', message: err.message });
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('step1-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      requestResetOtp();
+    });
+    document.getElementById('resend-otp-btn').addEventListener('click', () => requestResetOtp());
+
+    // Step 2: Verify single 6-digit OTP
+    document.getElementById('step2-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const otp = getOtpValue();
+      if (!/^\d{6}$/.test(otp)) {
+        showAlertToast({ type: 'warning', title: 'Incomplete OTP', message: 'Please enter all 6 digits.' });
+        return;
+      }
+      const btn = document.getElementById('verify-otp-btn');
+      btn.disabled = true;
+      try {
+        const res = await postJson(`${API}/verify-reset-otp`, { email: state.resetEmail, otp });
+        state.verifiedOtp = otp;
+        clearInterval(state.timerHandle);
+        setForgotStep(3);
+        setBanner('forgot-banner', 'success', res.data.message);
+        showAlertToast({ type: 'success', title: 'OTP Verified', message: 'Enter your new strong password.' });
+      } catch (err) {
+        setBanner('forgot-banner', 'error', err.message);
+        showAlertToast({ type: 'error', title: 'Invalid OTP', message: err.message });
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Step 3: Reset Password
+    document.getElementById('step3-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newPassword = document.getElementById('new-password').value;
+      const confirm = document.getElementById('confirm-password').value;
+      if (newPassword !== confirm) {
+        showAlertToast({ type: 'warning', title: 'Passwords Do Not Match', message: 'Please re-enter both fields.' });
+        return;
+      }
+      const btn = document.getElementById('reset-pass-btn');
+      btn.disabled = true;
+      try {
+        const res = await postJson(`${API}/reset-password`, {
+          email: state.resetEmail,
+          otp: state.verifiedOtp,
+          newPassword,
+        });
+        state.accessToken = null;
+        state.refreshToken = null;
+        renderJwtState();
+        document.getElementById('login-email').value = state.resetEmail;
+        document.getElementById('login-password').value = '';
+        setForgotStep(1);
+        switchTab('login');
+        setBanner('login-banner', 'success', res.data.message);
+        showAlertToast({
+          type: 'success',
+          title: 'Password Reset Complete',
+          message: 'All previous JWT sessions were revoked. Sign in with your new password.',
+          duration: 9000,
+        });
+      } catch (err) {
+        setBanner('forgot-banner', 'error', err.message);
+        showAlertToast({ type: 'error', title: 'Reset Failed', message: err.message });
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

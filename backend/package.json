@@ -1,0 +1,31 @@
+{
+  "name": "voiceguard-ai-backend",
+  "version": "1.0.0",
+  "description": "VoiceGuard AI - Real-Time Voice Cloning Fraud Detection & Prevention System Backend API",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node scripts/seed.js",
+    "verify": "node scripts/verify-backend.js",
+    "test:realtime": "node scripts/test-realtime.js",
+    "test:all": "node scripts/verify-backend.js && node scripts/test-realtime.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "swagger-ui-express": "^5.0.1",
+    "ws": "^8.18.0",
+    "zod": "^3.24.1"
+  }
+}

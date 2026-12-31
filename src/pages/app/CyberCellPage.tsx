@@ -16,7 +16,7 @@ import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
 import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/useToast';
-import { riskApi } from '@/lib/api';
+import { riskApi } from '@/lib/riskApi';
 import type {
   ApiCyberCellCase,
   GraphNode,

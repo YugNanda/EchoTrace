@@ -10,7 +10,7 @@ import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
 import { RISK_INDICATOR_OPTIONS } from '@/data/mockPhase2';
 import { useToast } from '@/hooks/useToast';
-import { riskApi } from '@/lib/api';
+import { riskApi } from '@/lib/riskApi';
 import type { RiskAssessResponse, RiskHistoryItem } from '@/types/riskIntel';
 import { cn } from '@/lib/utils';
 

@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
 import { INITIAL_EVIDENCE_ITEMS, INITIAL_INCIDENTS } from '@/data/mockPhase3';
 import { useToast } from '@/hooks/useToast';
-import { riskApi } from '@/lib/api';
+import { riskApi } from '@/lib/riskApi';
 import type { ApiEvidenceItem, ApiIncidentRecord } from '@/types/riskIntel';
 
 type IncidentStatus = ApiIncidentRecord['status'];

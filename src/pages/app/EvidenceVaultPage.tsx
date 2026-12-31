@@ -24,7 +24,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { ROUTES } from '@/constants';
 import { INITIAL_EVIDENCE_ITEMS } from '@/data/mockPhase3';
 import { useToast } from '@/hooks/useToast';
-import { riskApi } from '@/lib/api';
+import { riskApi } from '@/lib/riskApi';
 import type { ApiEvidenceItem } from '@/types/riskIntel';
 
 type SortField = 'date' | 'size';

@@ -1,11 +1,26 @@
 # Dependencies
 node_modules/
+backend/node_modules/
 
 # Build output
 dist/
 dist-ssr/
 *.local
 *.tsbuildinfo
+
+# Backend runtime storage & databases
+backend/data/*.db
+backend/data/*.db-*
+backend/storage/evidence/*
+backend/storage/evidence_vault/*
+!backend/storage/evidence/.gitkeep
+backend/app/data/
+
+# Python virtual environments & bytecode
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
 
 # Logs
 logs/
@@ -21,19 +36,8 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 
-# Environment variables
+# Vercel & environment variables
+.vercel
 .env
 .env.*
 !.env.example
-
-.vercel
-.env*
-
-# Python
-.venv/
-__pycache__/
-*.py[cod]
-*$py.class
-backend/app/data/
-backend/storage/evidence_vault/
-

@@ -21,7 +21,7 @@ import { PulseWaveform } from '@/components/ui/PulseWaveform';
 import { ROUTES } from '@/constants';
 import { LIVE_SIMULATION_FLAGS } from '@/data/mockPhase2';
 import { useToast } from '@/hooks/useToast';
-import { riskApi } from '@/lib/api';
+import { riskApi } from '@/lib/riskApi';
 import type {
   ConversationPreset,
   ConversationRecord,

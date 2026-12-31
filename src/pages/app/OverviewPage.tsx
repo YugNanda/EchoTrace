@@ -36,7 +36,7 @@ import {
 } from '@/data/mockPhase2';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/hooks/useTheme';
-import { riskApi } from '@/lib/api';
+import { riskApi } from '@/lib/riskApi';
 import type { OverviewResponse } from '@/types/riskIntel';
 import { cn } from '@/lib/utils';
 

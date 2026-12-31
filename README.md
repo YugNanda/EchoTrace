@@ -1,96 +1,109 @@
-# EchoTrace Risk Intelligence Platform
+# EchoTrace
 
-Full-stack **Voice Fraud & Risk Intelligence Dashboard** combining a React + TypeScript frontend with a **Python FastAPI + NLP + NetworkX + MongoDB** backend.
+Enterprise voice fraud intelligence and prevention platform — **full-stack monorepo** combining:
+- **React 19 + TypeScript + Tailwind CSS v4 Frontend (`src/`)**
+- **FastAPI + NLP + NetworkX + MongoDB Risk Intelligence Backend (`backend/app/`)** — Conversation Risk Engine, Pre-Payment Risk Scoring, SHA-256 Evidence Vault, Incident Dossiers & Cyber Cell Correlation Graph
+- **Node.js 22 + Express + WebSocket + SQLite/PostgreSQL Backend (`backend/src/`)** — Auth, OTP Password Reset, WebSockets & Core API
 
-## Core Deliverables Implemented
+> **Live Frontend:** https://echotrace-mu.vercel.app
 
-1. **Suspicious Conversation Risk Engine (NLP)** — `/app/live-protection` & `POST /api/conversation/analyze`
-   - Detects English and **Hinglish / Roman Hindi** manipulation patterns across 8 categories: urgent money requests, threats/digital arrest/authority coercion, emotional manipulation, secrecy/isolation, OTP/PIN/remote-access theft, identity impersonation, and mule-account excuses.
-   - Returns exact character offsets for **inline color-coded transcript highlighting**, extracted entities (`₹` amounts, UPI IDs, phone numbers, bank accounts, IFSC codes, URLs), composite risk score (`0–100`), and one-click forwarding to Pre-Payment Check or Evidence Vault.
-2. **Pre-Payment Transaction Risk Assessment** — `/app/risk-assessment` & `POST /api/risk/assess`
-   - Scores transactions (`0–100`) with decision output (`ALLOW` / `WARN` / `HOLD` / `BLOCK`), factor breakdown, and live **Cyber Cell Watchlist** cross-checks for Payee UPI ID, Phone, and Bank Account.
-   - Callback verification adjusts risk only when no confirmed watchlist hit is present.
-3. **Evidence Vault & Incident Report Generation** — `/app/evidence-vault`, `/app/incident-reports`
-   - Direct file uploads sealed with genuine **SHA-256 digests** (`POST /api/evidence/upload`) and path-traversal protection.
-   - Guided 3-step incident dossier wizard that extracts MO tags via NLP, updates the watchlist, links correlated incidents via NetworkX, and exports downloadable **HTML/PDF** (XSS-escaped) and **JSON** (SHA-256 integrity-sealed) incident dossiers.
-4. **Cyber Cell Operations Dashboard (NetworkX)** — `/app/cyber-cell`
-   - Builds a real **NetworkX** graph connecting reported cases through shared phone numbers, mule UPI IDs, bank accounts, evidence artifacts, and modus-operandi tags.
-   - Detects **fraud rings** (connected components), ranks **hub indicators** (degree & betweenness centrality), computes pairwise similarity (`Jaccard + Cosine` n-gram script overlap + shared indicators + temporal proximity), and manages the live watchlist.
+## Architecture
 
-## Tech Stack
+```text
+EchoTrace/
+├── src/                  # React 19 + TypeScript + Tailwind CSS v4 + Vite frontend
+│   ├── components/       # UI primitives, brand logo, pulse canvas, landing, auth, profile
+│   ├── constants/        # Routes & workspace navigation config
+│   ├── data/             # Synthetic fallback datasets for offline/demo mode
+│   ├── hooks/            # Auth (Live API + Demo fallback), Theme, Toast, ReducedMotion
+│   ├── layouts/          # Collapsible AppLayout shell & global search (Ctrl+K / ⌘K)
+│   ├── lib/
+│   │   ├── api.ts        # Node.js / Express backend client (:5000/api/v1)
+│   │   └── riskApi.ts    # FastAPI Risk Intelligence client (:8000/api via Vite proxy)
+│   ├── pages/            # Landing, Auth, Overview, Voice Analysis, Conversation Risk (NLP),
+│   │                     # Identity Verification, Risk Assessment, Evidence Vault,
+│   │                     # Incident Reports, Cyber Cell Ops, Emergency (1930), Settings
+│   └── types/            # TypeScript interfaces
+├── backend/
+│   ├── app/              # Python FastAPI Risk Intelligence Engine (NLP, NetworkX, MongoDB)
+│   │   ├── config.py
+│   │   ├── db.py         # PyMongo (MongoDB) with zero-setup persistent JSON fallback
+│   │   ├── nlp_engine.py # English + Hinglish fraud pattern & entity extraction
+│   │   ├── risk_engine.py# Pre-payment risk scoring & watchlist cross-check
+│   │   ├── graph_engine.py # NetworkX correlation, centrality & fraud ring detection
+│   │   ├── evidence_service.py # SHA-256 file vault & HTML/JSON dossier generator
+│   │   ├── schemas.py
+│   │   └── main.py
+│   ├── tests/test_api.py # Automated FastAPI unit/integration tests (9 tests)
+│   ├── requirements.txt
+│   └── src/              # Node.js 22 + Express + WebSocket + SQLite/Postgres backend
+├── start-dev.ps1         # One-command launcher for FastAPI (:8000) + Vite (:5173)
+├── vercel.json           # SPA rewrites (excludes /api/* and /assets/*)
+└── .env.example          # Frontend API base URL configuration template
+```
 
-- **Backend**: Python 3.12, FastAPI, Pydantic v2, NetworkX, PyMongo (`mongodb` when `MONGODB_URI` is set, with zero-setup atomic JSON persistence fallback)
-- **Frontend**: React 19, TypeScript, Vite 6, Tailwind CSS v4, Recharts, Framer Motion, Lucide Icons
+## Risk Intelligence Modules (FastAPI + NLP + NetworkX + MongoDB)
+
+1. **Suspicious Conversation Risk Engine** (`/app/live-protection` · `POST /api/conversation/analyze`): Detects English & Hinglish cues across 8 categories (urgent money requests, digital arrest/threats, emotional manipulation, secrecy/isolation, OTP/PIN theft, impersonation, mule accounts) with inline phrase highlighting and entity extraction (`₹`, UPI IDs, phones, bank accounts, IFSC, URLs).
+2. **Pre-Payment Risk Assessment** (`/app/risk-assessment` · `POST /api/risk/assess`): Computes `0–100` score with `ALLOW` / `WARN` / `HOLD` / `BLOCK` decisions, factor breakdown, and live **Cyber Cell Watchlist** matching (callback verification never overrides a confirmed watchlist hit).
+3. **Evidence Vault & Incident Dossiers** (`/app/evidence-vault`, `/app/incident-reports`): Genuine **SHA-256** file uploads (`POST /api/evidence/upload`), 3-step guided dossier wizard, auto-linking via NetworkX, and downloadable **HTML/PDF** (XSS-escaped) and **JSON** (SHA-256 sealed) incident dossiers.
+4. **Cyber Cell Ops Dashboard** (`/app/cyber-cell` · `GET /api/cyber-cell/network`): Live **NetworkX** correlation graph connecting cases via shared phones, UPI IDs, bank accounts, evidence, and MO tags; detects connected-component **fraud rings**, ranks **hub indicators** by centrality, and manages the live watchlist.
 
 ## Quick Start
 
-### One-command launch (Windows PowerShell)
+### Option A: One-command Risk Intelligence launch (Windows PowerShell)
 ```powershell
 .\start-dev.ps1
 ```
 
-### Manual launch
+### Option B: Manual launch
 
-**1. Start FastAPI Risk Intelligence Backend (`http://127.0.0.1:8000`)**
+**1. FastAPI Risk Intelligence Backend (`http://127.0.0.1:8000`)**
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
-- Interactive Swagger Docs: `http://127.0.0.1:8000/docs`
+- Swagger Docs: `http://127.0.0.1:8000/docs`
 - Health Check: `http://127.0.0.1:8000/api/health`
+- **Optional MongoDB:** Set `MONGODB_URI` (and optionally `MONGODB_DB`) in your environment. If omitted or unreachable, the backend persists automatically to `backend/app/data/echotrace_store.json` with zero setup errors.
 
-**Optional MongoDB Configuration**
-```powershell
-$env:MONGODB_URI = "mongodb://localhost:27017"
-$env:MONGODB_DB = "echotrace_risk_intel"
+**2. Node.js Auth & WebSocket Backend (optional, `http://localhost:5000`)**
+```bash
+cd backend
+npm install
+npm run seed
+npm run dev
 ```
-If `MONGODB_URI` is omitted or unreachable, the API automatically persists data to `backend/app/data/echotrace_store.json` with zero setup errors.
 
-**2. Start React Frontend (`http://localhost:5173`)**
-```powershell
+**3. React Frontend (`http://localhost:5173`)**
+```bash
 npm install
 npm run dev
 ```
 
-## Running Tests & Production Build
+## Verification & Tests
 
-```powershell
-# Backend automated API, NLP, watchlist, upload, XSS & NetworkX tests
-.\backend\.venv\Scripts\python.exe -m unittest backend\tests\test_api.py -v
+```bash
+# Risk Intelligence FastAPI tests (9 tests)
+backend/.venv/Scripts/python.exe -m unittest backend/tests/test_api.py -v
+
+# Node.js backend verification tests (9 tests)
+npm run backend:verify
 
 # Frontend TypeScript check & production build
 npm run build
 ```
 
-## Project Layout
+## Environment Variables
 
-```
-backend/
-├── app/
-│   ├── config.py             # Environment, thresholds & paths
-│   ├── db.py                 # MongoDB (PyMongo) + persistent JSON repository & seed data
-│   ├── nlp_engine.py         # English + Hinglish NLP pattern, span & entity engine
-│   ├── risk_engine.py        # Pre-payment transaction risk & watchlist scorer
-│   ├── graph_engine.py       # NetworkX correlation, centrality & fraud ring detection
-│   ├── evidence_service.py   # SHA-256 hashing, safe uploads, HTML/JSON dossier generator
-│   ├── schemas.py            # Pydantic v2 API schemas
-│   └── main.py               # FastAPI routes, CORS, global error handling
-├── tests/test_api.py         # End-to-end automated backend test suite
-├── requirements.txt
-└── src/                      # Separate Node.js backend preserved untouched
+- `VITE_API_BASE_URL`: Node.js Express API URL (defaults to `http://localhost:5000/api/v1` locally).
+- `VITE_RISK_API_BASE_URL`: FastAPI Risk Intelligence API URL (defaults to `/api`, proxied to `http://127.0.0.1:8000` by Vite in dev).
+- `MONGODB_URI` / `MONGODB_DB`: Optional MongoDB connection for FastAPI backend.
 
-src/
-├── lib/api.ts                # Typed FastAPI client with timeouts & error handling
-├── types/riskIntel.ts        # Shared TypeScript interfaces for API payloads
-├── components/ui/
-│   └── BackendStatusBanner.tsx
-└── pages/app/
-    ├── OverviewPage.tsx          # Live KPIs & threat distribution
-    ├── LiveProtectionPage.tsx    # Conversation Risk Engine (NLP) + live monitor demo
-    ├── RiskAssessmentPage.tsx    # Pre-payment risk score + watchlist check
-    ├── EvidenceVaultPage.tsx     # SHA-256 upload vault + downloads
-    ├── IncidentReportsPage.tsx   # Guided wizard + HTML/JSON dossier export
-    └── CyberCellPage.tsx         # NetworkX correlation graph, fraud rings & watchlist
-```
+## Deployment
+
+- **Frontend (Vercel)**: Build `npm run build`, output `dist`, configured via `vercel.json`.
+- **Node.js Backend**: Deploy `backend/` (`backend/Dockerfile` / `backend/docker-compose.yml`) and configure `VITE_API_BASE_URL` on Vercel.
+- **FastAPI Risk Intelligence Backend**: Deploy `backend/app/` (`uvicorn app.main:app --host 0.0.0.0 --port 8000`) and configure `VITE_RISK_API_BASE_URL` on Vercel.

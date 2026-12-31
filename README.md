@@ -8,7 +8,7 @@ Enterprise voice fraud intelligence and prevention platform — **frontend proto
 
 ### Phase 1 — Brand Experience & Authentication
 - **Landing Page (`/`)**: Hero with moving acoustic pulse canvas oscilloscope, platform architecture, threat coverage, verification pipeline, and security posture sections.
-- **Theme System**: Defaults to **Rosé Pine Dawn** with plain borderless cycling to **Catppuccin Latte** and **Obsidian Dark** (persisted in `localStorage`).
+- **Theme System**: Defaults to **Obsidian Dark** with plain borderless toggle to an eye-soothing **Catppuccin Latte** light theme (persisted in `localStorage`).
 - **Authentication (`/login`, `/signup`)**: Split-layout forms, validation, password strength meter, inline hex-scramble sign-in transition straight into the dashboard, and an **embedded inline 6-digit Forgot Password recovery flow** (with copyable demo code).
 - **Profile & Security Settings (`/account/profile`)**: Reusable profile card, dropdown menu, editable local session info, simulated 2FA toggle, session management with confirmation dialogs, and security audit log.
 
@@ -52,7 +52,7 @@ src/
 │                     # ConfirmDialog, EmptyState, ErrorBoundary, Pagination, Skeleton
 ├── constants/        # Routes & navigation configuration
 ├── data/             # Synthetic mock datasets (Phases 1–3)
-├── hooks/            # Auth, Theme (Rosé Pine Dawn default), Toast, ReducedMotion
+├── hooks/            # Auth, Theme (Obsidian Dark default), Toast, ReducedMotion
 ├── layouts/          # Persistent AppLayout shell
 ├── lib/              # Utility helpers & password evaluator
 ├── pages/            # Public & authenticated workspace pages

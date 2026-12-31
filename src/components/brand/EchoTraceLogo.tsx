@@ -15,7 +15,7 @@ const SIZE_MAP = {
 
 /**
  * EchoTrace circular boundary brand mark:
- * Theme-aware via CSS variables across Rosé Pine Dawn, Catppuccin Latte, and Obsidian Dark.
+ * Theme-aware via CSS variables across Obsidian Dark and Catppuccin Latte.
  */
 export function EchoTraceLogo({
   size = 'md',

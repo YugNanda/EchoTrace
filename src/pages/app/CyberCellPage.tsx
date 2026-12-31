@@ -19,38 +19,27 @@ export function CyberCellPage() {
   const [activeNode, setActiveNode] = useState<NetworkNode>(CASE_NETWORK_NODES[2]);
 
   const svgPalette =
-    theme === 'rose-pine-dawn'
+    theme === 'catppuccin-latte'
       ? {
-          pattern: '#286983',
-          number: '#c27803',
-          case: '#b4637a',
-          edge: '#cecacd',
-          nodeFill: '#f2e9e1',
-          nodeStroke: '#c8c1c5',
-          title: '#575279',
-          sub: '#6e6a86',
+          pattern: '#2a7d88',
+          number: '#a87424',
+          case: '#b24a5f',
+          edge: '#b0b7c7',
+          nodeFill: '#eceef3',
+          nodeStroke: '#b0b7c7',
+          title: '#3f4359',
+          sub: '#595e78',
         }
-      : theme === 'catppuccin-latte'
-        ? {
-            pattern: '#179299',
-            number: '#df8e1d',
-            case: '#d20f39',
-            edge: '#bcc0cc',
-            nodeFill: '#f7f8fb',
-            nodeStroke: '#bcc0cc',
-            title: '#4c4f69',
-            sub: '#5c5f77',
-          }
-        : {
-            pattern: '#22d3ee',
-            number: '#fbbf24',
-            case: '#f87171',
-            edge: '#2b3a4f',
-            nodeFill: '#121923',
-            nodeStroke: '#253244',
-            title: '#f8fafc',
-            sub: '#94a3b8',
-          };
+      : {
+          pattern: '#22d3ee',
+          number: '#fbbf24',
+          case: '#f87171',
+          edge: '#2b3a4f',
+          nodeFill: '#121923',
+          nodeStroke: '#253244',
+          title: '#f8fafc',
+          sub: '#94a3b8',
+        };
 
   const nodeColor = (kind: NetworkNode['kind']) => {
     if (kind === 'pattern') return svgPalette.pattern;

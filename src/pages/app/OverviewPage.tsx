@@ -49,38 +49,27 @@ export function OverviewPage() {
   const { theme } = useTheme();
 
   const chartColors =
-    theme === 'rose-pine-dawn'
+    theme === 'catppuccin-latte'
       ? {
-          grid: '#dfdad9',
-          axis: '#797593',
-          cyan: '#286983',
-          critical: '#b4637a',
-          warning: '#c27803',
-          tooltipBg: '#fffaf3',
-          tooltipBorder: '#dfdad9',
-          tooltipText: '#575279',
+          grid: '#c5cbd8',
+          axis: '#595e78',
+          cyan: '#2a7d88',
+          critical: '#b24a5f',
+          warning: '#a87424',
+          tooltipBg: '#eceef3',
+          tooltipBorder: '#c5cbd8',
+          tooltipText: '#3f4359',
         }
-      : theme === 'catppuccin-latte'
-        ? {
-            grid: '#ccd0da',
-            axis: '#6c6f85',
-            cyan: '#179299',
-            critical: '#d20f39',
-            warning: '#df8e1d',
-            tooltipBg: '#f7f8fb',
-            tooltipBorder: '#ccd0da',
-            tooltipText: '#4c4f69',
-          }
-        : {
-            grid: '#253244',
-            axis: '#64748b',
-            cyan: '#22d3ee',
-            critical: '#f87171',
-            warning: '#fbbf24',
-            tooltipBg: '#121923',
-            tooltipBorder: '#253244',
-            tooltipText: '#f8fafc',
-          };
+      : {
+          grid: '#253244',
+          axis: '#64748b',
+          cyan: '#22d3ee',
+          critical: '#f87171',
+          warning: '#fbbf24',
+          tooltipBg: '#121923',
+          tooltipBorder: '#253244',
+          tooltipText: '#f8fafc',
+        };
 
   return (
     <AppLayout title="Security Overview" breadcrumb="Dashboard">

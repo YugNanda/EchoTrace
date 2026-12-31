@@ -1,23 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
-export type ThemeMode = 'rose-pine-dawn' | 'catppuccin-latte' | 'dark';
-
-export const THEME_ORDER: ThemeMode[] = ['rose-pine-dawn', 'catppuccin-latte', 'dark'];
+export type ThemeMode = 'dark' | 'catppuccin-latte';
 
 export const THEME_LABELS: Record<ThemeMode, string> = {
-  'rose-pine-dawn': 'Rosé Pine Dawn',
-  'catppuccin-latte': 'Catppuccin Latte',
   dark: 'Obsidian Dark',
+  'catppuccin-latte': 'Catppuccin Latte',
 };
 
-const STORAGE_KEY = 'echotrace.theme.v3';
+const STORAGE_KEY = 'echotrace.theme.v4';
 
 interface ThemeContextValue {
   theme: ThemeMode;
   isLight: boolean;
   label: string;
-  nextTheme: ThemeMode;
   nextLabel: string;
   setTheme: (mode: ThemeMode) => void;
   toggleTheme: () => void;
@@ -28,20 +24,20 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 function loadInitialTheme(): ThemeMode {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === 'rose-pine-dawn' || saved === 'catppuccin-latte' || saved === 'dark') {
+    if (saved === 'dark' || saved === 'catppuccin-latte') {
       return saved;
     }
   } catch {
     // ignore storage errors
   }
-  return 'rose-pine-dawn';
+  return 'dark';
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>(() => loadInitialTheme());
 
   useEffect(() => {
-    const isLightMode = theme !== 'dark';
+    const isLightMode = theme === 'catppuccin-latte';
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-light-theme', String(isLightMode));
     document.documentElement.classList.toggle('dark', !isLightMode);
@@ -55,25 +51,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback((mode: ThemeMode) => setThemeState(mode), []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => {
-      const idx = THEME_ORDER.indexOf(prev);
-      return THEME_ORDER[(idx + 1) % THEME_ORDER.length];
-    });
+    setThemeState((prev) => (prev === 'dark' ? 'catppuccin-latte' : 'dark'));
   }, []);
 
-  const value = useMemo(() => {
-    const idx = THEME_ORDER.indexOf(theme);
-    const nextTheme = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
-    return {
+  const value = useMemo(
+    () => ({
       theme,
-      isLight: theme !== 'dark',
+      isLight: theme === 'catppuccin-latte',
       label: THEME_LABELS[theme],
-      nextTheme,
-      nextLabel: THEME_LABELS[nextTheme],
+      nextLabel: theme === 'dark' ? THEME_LABELS['catppuccin-latte'] : THEME_LABELS.dark,
       setTheme,
       toggleTheme,
-    };
-  }, [theme, setTheme, toggleTheme]);
+    }),
+    [theme, setTheme, toggleTheme]
+  );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

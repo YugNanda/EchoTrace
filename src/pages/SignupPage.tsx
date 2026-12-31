@@ -24,7 +24,7 @@ const SCRAMBLE_TARGET = 'PROVISIONED 4C8E';
 
 export function SignupPage() {
   const navigate = useNavigate();
-  const { signUp } = useAuth();
+  const { signUpWithApi } = useAuth();
   const { pushToast } = useToast();
   const reducedMotion = useReducedMotion();
 
@@ -85,9 +85,32 @@ export function SignupPage() {
 
     setIsScrambling(true);
 
-    if (reducedMotion) {
-      signUp({ fullName, email });
+    const finishSignup = async () => {
+      const outcome = await signUpWithApi({ fullName, email, password });
+      if (timersRef.current.interval) window.clearInterval(timersRef.current.interval);
+      setIsScrambling(false);
+
+      if (!outcome.ok) {
+        setErrors({ email: outcome.error || 'Could not create account.' });
+        setScrambleLabel('Create Account');
+        pushToast({
+          variant: 'critical',
+          title: 'Registration failed',
+          description: outcome.error || 'Please review your details and try again.',
+        });
+        return;
+      }
+
+      pushToast({
+        variant: 'success',
+        title: outcome.mode === 'live' ? 'Account created (Live API)' : 'Demo account created',
+        description: 'Welcome to EchoTrace Security Overview.',
+      });
       navigate(ROUTES.overview, { replace: true });
+    };
+
+    if (reducedMotion) {
+      void finishSignup();
       return;
     }
 
@@ -109,15 +132,8 @@ export function SignupPage() {
     }, 55);
 
     timersRef.current.timeout = window.setTimeout(() => {
-      if (timersRef.current.interval) window.clearInterval(timersRef.current.interval);
-      signUp({ fullName, email });
-      pushToast({
-        variant: 'success',
-        title: 'Demo account created',
-        description: 'Welcome to EchoTrace Security Overview.',
-      });
-      navigate(ROUTES.overview, { replace: true });
-    }, 900);
+      void finishSignup();
+    }, 850);
   };
 
   return (

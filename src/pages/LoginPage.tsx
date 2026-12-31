@@ -18,6 +18,7 @@ import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { DEFAULT_DEMO_USER } from '@/data/mockPhase1';
+import { ApiClientError, authApi } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useToast } from '@/hooks/useToast';
@@ -45,7 +46,7 @@ function generateSixDigitCode(): string {
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { signIn } = useAuth();
+  const { signInWithApi, backendStatus } = useAuth();
   const { pushToast } = useToast();
   const reducedMotion = useReducedMotion();
 
@@ -77,13 +78,42 @@ export function LoginPage() {
     };
   }, []);
 
-  const runScrambleAndRedirect = (targetLabel: string, targetEmail: string, toastTitle: string, toastDesc: string) => {
+  const runScrambleAndRedirect = (
+    targetLabel: string,
+    action: () => Promise<{ ok: boolean; mode: 'live' | 'demo'; error?: string }>,
+    successTitle: string,
+    liveDesc: string,
+    demoDesc: string
+  ) => {
     setIsScrambling(true);
 
-    if (reducedMotion) {
-      signIn(targetEmail, rememberMe);
-      pushToast({ variant: 'success', title: toastTitle, description: toastDesc });
+    const finish = async () => {
+      const outcome = await action();
+      if (timersRef.current.interval) window.clearInterval(timersRef.current.interval);
+      setIsScrambling(false);
+      setIsResetting(false);
+
+      if (!outcome.ok) {
+        setErrors({ password: outcome.error || 'Authentication failed.' });
+        setScrambleLabel('Sign In');
+        pushToast({
+          variant: 'critical',
+          title: 'Sign-in failed',
+          description: outcome.error || 'Check your email and password.',
+        });
+        return;
+      }
+
+      pushToast({
+        variant: 'success',
+        title: successTitle,
+        description: outcome.mode === 'live' ? liveDesc : demoDesc,
+      });
       navigate(ROUTES.overview, { replace: true });
+    };
+
+    if (reducedMotion) {
+      void finish();
       return;
     }
 
@@ -107,11 +137,8 @@ export function LoginPage() {
     }, 55);
 
     timersRef.current.timeout = window.setTimeout(() => {
-      if (timersRef.current.interval) window.clearInterval(timersRef.current.interval);
-      signIn(targetEmail, rememberMe);
-      pushToast({ variant: 'success', title: toastTitle, description: toastDesc });
-      navigate(ROUTES.overview, { replace: true });
-    }, 900);
+      void finish();
+    }, 850);
   };
 
   const validateSignIn = (): boolean => {
@@ -135,9 +162,10 @@ export function LoginPage() {
     if (!validateSignIn() || isScrambling) return;
     runScrambleAndRedirect(
       SCRAMBLE_TARGET,
-      email,
+      () => signInWithApi(email, password, rememberMe),
       'Session initialized',
-      'Redirected to EchoTrace Security Overview.'
+      'Authenticated with EchoTrace live backend.',
+      'Opened EchoTrace Security Overview (Demo Mode).'
     );
   };
 
@@ -152,7 +180,7 @@ export function LoginPage() {
     setView('forgot');
   };
 
-  const handleSendResetCode = (event?: FormEvent) => {
+  const handleSendResetCode = async (event?: FormEvent) => {
     if (event) event.preventDefault();
     if (!resetEmail.trim()) {
       setResetErrors({ email: 'Enter your account email address.' });
@@ -163,16 +191,35 @@ export function LoginPage() {
       return;
     }
 
-    const code = generateSixDigitCode();
-    setGeneratedCode(code);
-    setEnteredCode('');
-    setCodeCopied(false);
     setResetErrors({});
-    pushToast({
-      variant: 'info',
-      title: '6-digit verification code generated',
-      description: 'Copy the inline code shown in the recovery panel (demo only).',
-    });
+    setCodeCopied(false);
+
+    try {
+      const res = await authApi.forgotPassword(resetEmail);
+      const code = res.devOtp || generateSixDigitCode();
+      setGeneratedCode(code);
+      setEnteredCode('');
+      pushToast({
+        variant: 'info',
+        title: res.devOtp ? '6-digit OTP issued (Backend)' : 'OTP request dispatched',
+        description: res.devOtp
+          ? 'Copy the single 6-digit code shown inline.'
+          : res.message,
+      });
+    } catch (err) {
+      if (err instanceof ApiClientError && !err.isNetworkError) {
+        setResetErrors({ email: err.message });
+        return;
+      }
+      const fallback = generateSixDigitCode();
+      setGeneratedCode(fallback);
+      setEnteredCode('');
+      pushToast({
+        variant: 'info',
+        title: '6-digit verification code generated',
+        description: 'Copy the inline code shown in the recovery panel (demo only).',
+      });
+    }
   };
 
   const handleCopyCode = async () => {
@@ -191,7 +238,7 @@ export function LoginPage() {
     window.setTimeout(() => setCodeCopied(false), 2400);
   };
 
-  const handleResetAndContinue = (event: FormEvent) => {
+  const handleResetAndContinue = async (event: FormEvent) => {
     event.preventDefault();
     if (!generatedCode || isResetting) return;
 
@@ -200,7 +247,7 @@ export function LoginPage() {
 
     if (!cleanedCode) {
       next.code = 'Enter the 6-digit verification code.';
-    } else if (cleanedCode !== generatedCode) {
+    } else if (backendStatus !== 'connected' && cleanedCode !== generatedCode) {
       next.code = 'Code does not match the generated 6-digit code above.';
     }
 
@@ -221,13 +268,27 @@ export function LoginPage() {
     if (Object.keys(next).length > 0) return;
 
     setIsResetting(true);
+
+    if (backendStatus === 'connected') {
+      try {
+        await authApi.resetPassword(resetEmail, cleanedCode, newPassword);
+      } catch (err) {
+        setIsResetting(false);
+        if (err instanceof ApiClientError && !err.isNetworkError) {
+          setResetErrors({ code: err.message });
+          return;
+        }
+      }
+    }
+
     setEmail(resetEmail);
     setPassword(newPassword);
     runScrambleAndRedirect(
       RESET_SCRAMBLE_TARGET,
-      resetEmail,
-      'Password reset complete (demo)',
-      'Signed in to EchoTrace Security Overview.'
+      () => signInWithApi(resetEmail, newPassword, rememberMe),
+      'Password reset complete',
+      'Password updated on backend and signed in.',
+      'Password reset simulated — signed in to Demo Mode.'
     );
   };
 

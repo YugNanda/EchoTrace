@@ -1,61 +1,121 @@
 # EchoTrace
 
-Enterprise voice fraud intelligence and prevention platform — **frontend prototype** built with React, TypeScript, Tailwind CSS v4, React Router, Recharts, Anime.js, and Framer Motion.
+Enterprise voice fraud intelligence and prevention platform — **full-stack monorepo** combining a React + TypeScript frontend (`src/`) with a Node.js 22 + Express + WebSocket + SQLite/PostgreSQL backend (`backend/`).
 
-> **Disclaimer:** This repository contains a **frontend-only demonstration** using synthetic mock data. It does not implement backend services, live microphone streaming, AI voice inference, real authentication, database storage, or government portal submission.
+> **Live Frontend:** https://echotrace-mu.vercel.app
 
-## Features Implemented
+## Architecture
 
-### Phase 1 — Brand Experience & Authentication
-- **Landing Page (`/`)**: Hero with moving acoustic pulse canvas oscilloscope, platform architecture, threat coverage, verification pipeline, and security posture sections.
-- **Theme System**: Defaults to **Obsidian Dark** with plain borderless toggle to an eye-soothing **Catppuccin Latte** light theme (persisted in `localStorage`).
-- **Authentication (`/login`, `/signup`)**: Split-layout forms, validation, password strength meter, inline hex-scramble sign-in transition straight into the dashboard, and an **embedded inline 6-digit Forgot Password recovery flow** (with copyable demo code).
-- **Profile & Security Settings (`/account/profile`)**: Reusable profile card, dropdown menu, editable local session info, simulated 2FA toggle, session management with confirmation dialogs, and security audit log.
+```text
+EchoTrace/
+├── src/                  # React 19 + TypeScript + Tailwind CSS v4 + Vite frontend
+│   ├── components/       # UI primitives, brand logo, pulse canvas, landing, auth, profile
+│   ├── constants/        # Routes & workspace navigation config
+│   ├── data/             # Synthetic fallback datasets for offline/demo mode
+│   ├── hooks/            # Auth (Live API + Demo fallback), Theme, Toast, ReducedMotion
+│   ├── layouts/          # Collapsible AppLayout shell & global search (Ctrl+K / ⌘K)
+│   ├── lib/              # Typed API client (api.ts) & utility helpers
+│   ├── pages/            # Landing, Auth, Overview, Voice Analysis, Live Protection,
+│   │                     # Identity Verification, Risk Assessment, Evidence Vault,
+│   │                     # Incident Reports, Cyber Cell Ops, Emergency (1930), Settings
+│   └── types/            # TypeScript interfaces
+├── backend/              # Node.js 22 + Express + WebSocket + SQLite (Postgres-ready) API
+│   ├── database/         # PostgreSQL production schema (postgres_schema.sql)
+│   ├── scripts/          # seed.js, verify-backend.js (9 E2E tests), test-realtime.js
+│   ├── src/config/       # Environment config & built-in node:sqlite database setup
+│   ├── src/docs/         # OpenAPI 3 / Swagger UI specification (/api-docs)
+│   ├── src/middleware/   # Auth JWT guard, RBAC, rate limiter, upload, error handler
+│   ├── src/routes/       # Auth + OTP reset, Users, Analysis, Family, Payments,
+│   │                     # Evidence, Incidents, Cyber Cell, ML, Health
+│   └── src/services/     # Risk engine, NLP flags, case linker, evidence integrity, WS hub
+├── vercel.json           # SPA rewrites (excludes /api/* and /assets/*)
+└── .env.example          # Frontend API base URL configuration template
+```
 
-### Phase 2 — Core Security Workspace
-- **App Shell**: Collapsible desktop sidebar, mobile drawer, breadcrumbs, global search (`Ctrl+K` / `⌘K`), notifications dropdown, theme toggle, help/1930 modal, and profile menu.
-- **Overview Dashboard (`/app/overview`)**: Essential KPIs, Recharts Risk Activity Timeline and Threat Distribution charts, Recent Voice Analyses table, Security Alerts, and `(i)` InfoTip explanations.
-- **Voice Analysis (`/app/voice-analysis`)**: Drag-and-drop mock upload, sample recording library, moving pulse playback scrubber, simulated 4-stage analysis progress, probabilistic classification, and anomalies summary.
-- **Live Protection (`/app/live-protection`)**: Simulated call monitoring toggle, timer, moving pulse canvas, persuasion/risk meters, and flagged phrase feed.
-- **Identity Verification (`/app/identity-verification`)**: Searchable trusted contacts directory, add contact modal, 3-step out-of-band verification workflow, and verification history.
-- **Risk Assessment (`/app/risk-assessment`)**: Real-time client-side pre-payment risk scoring calculator with warning signals and recommended verification steps.
+## Key Features
 
-### Phase 3 — Evidence, Incidents, Cyber Cell Ops & Support
-- **Evidence Vault (`/app/evidence-vault`)**: Search, integrity filtering, sorting, pagination, mock export, empty state, and slide-over details drawer.
-- **Incident Reports (`/app/incident-reports`)**: Status-tabbed register, pagination, details drawer, removal confirmation, and guided 3-step reporting wizard.
-- **Cyber Cell Ops (`/app/cyber-cell`)**: Simulated role-based investigation workspace with interactive SVG case relationship diagram, incoming queue, and investigation timeline.
-- **Emergency Support (`/app/emergency-support`)**: Prominent **1930** helpline, `https://cybercrime.gov.in` link, interactive preparation checklist, and evidence preservation guidance.
+### Frontend
+- **Theme System**: Defaults to **Obsidian Dark** with a plain borderless toggle to a soft, low-glare **Catppuccin Latte** light theme.
+- **Public Landing Page (`/`)**: Moving HTML5 Canvas acoustic pulse oscilloscope, platform architecture, threat coverage, verification pipeline, and security posture.
+- **Authentication (`/login`, `/signup`)**: Split-layout forms, password strength meter, inline hex-scramble sign-in transition, and an **embedded inline 6-digit Forgot Password OTP recovery flow** wired to the backend API (no native browser `alert()`).
+- **Security Workspace**:
+  - **Overview Dashboard (`/app/overview`)**: Essential KPIs, Recharts Risk Activity Timeline & Threat Distribution, Recent Voice Analyses, Security Alerts, and `(i)` InfoTips.
+  - **Voice Analysis (`/app/voice-analysis`)**: Upload zone, sample recordings, moving pulse playback scrubber, simulated multi-stage inspection, probabilistic results, and integrity checks.
+  - **Live Protection (`/app/live-protection`)**: Real-time monitoring simulation toggle, timer, pulse waveform, persuasion meters, and phrase detection feed.
+  - **Identity Verification (`/app/identity-verification`)**: Trusted contacts directory, add contact modal, 3-step out-of-band verification workflow, and history log.
+  - **Risk Assessment (`/app/risk-assessment`)**: Pre-payment risk scoring calculator with warning signals and recommended verification steps.
+  - **Evidence Vault (`/app/evidence-vault`)**: Search, integrity filter, sorting, pagination, empty state, and slide-over details drawer.
+  - **Incident Reports (`/app/incident-reports`)**: Status-tabbed register, pagination, details drawer, removal confirmation, and guided 3-step dossier wizard.
+  - **Cyber Cell Ops (`/app/cyber-cell`)**: Role-based investigation view with interactive SVG case relationship network diagram and investigation timeline.
+  - **Emergency Support (`/app/emergency-support`)**: Prominent **1930** helpline, `https://cybercrime.gov.in` link, interactive preparation checklist, and evidence preservation guidance.
+- **Responsive Design**: Full desktop, tablet, and mobile support (collapsible sidebar/drawer, safe-margin popovers, bottom-docked mobile InfoTips, touch-friendly controls).
 
-## Getting Started
+### Backend (`backend/`)
+- **REST API** (`/api/v1`) with **Swagger / OpenAPI UI** at `/api-docs`
+- **JWT Auth + Refresh Token Rotation** + **Single 6-digit OTP Forgot Password Reset**
+- **WebSockets**: `/ws/live` (live session updates) and `/ws/cyber-cell` (officer alerts)
+- **Built-in SQLite (`node:sqlite`)** for zero-setup local dev + `database/postgres_schema.sql` for PostgreSQL production
+- **SHA-256 Evidence Integrity Chain**, **Pre-Payment Risk Engine**, **Case Link Graph**, **1930 Dossier Generator**, and **ML Evaluation Registry** with heuristic fallback
+- **Seamless Frontend Fallback**: The frontend automatically detects whether the backend is reachable (`Live API` vs `Demo Mode` indicator in the topbar), so static Vercel deployments stay 100% functional until `VITE_API_BASE_URL` is configured.
 
+## Running Locally (Full Stack)
+
+### 1. Start the Backend (Terminal 1)
+```bash
+cd backend
+npm install
+npm run seed       # Inserts demo users, family contacts, scans & fraud clusters
+npm run dev        # Runs on http://localhost:5000
+```
+
+Or run backend end-to-end verification tests (all 9 pass):
+```bash
+npm run backend:verify
+```
+
+### 2. Start the Frontend (Terminal 2)
 ```bash
 npm install
-npm run dev
+npm run dev        # Runs on http://localhost:5173
 ```
 
-Build for production:
+When both run locally, the frontend automatically connects to `http://localhost:5000/api/v1` (or set `VITE_API_BASE_URL` in `.env.local`).
 
-```bash
-npm run build
-```
+### Backend Demo Accounts (after `npm run seed`)
+| Role | Email | Password |
+| --- | --- | --- |
+| Citizen | `aarav@voiceguard.demo` | `Demo@12345` |
+| Citizen 2 | `priya@voiceguard.demo` | `Demo@12345` |
+| Cyber Cell Officer | `officer@voiceguard.demo` | `Officer@12345` |
+| Admin | `admin@voiceguard.demo` | `Officer@12345` |
 
-## Project Structure
+### Key Backend Endpoints
+| Area | URL / Endpoint |
+| --- | --- |
+| Health Check | `GET /api/v1/health` |
+| Swagger Docs | `GET /api-docs` |
+| Auth & OTP Reset | `POST /api/v1/auth/register`, `/login`, `/refresh`, `/logout`, `/forgot-password`, `/verify-reset-otp`, `/reset-password` |
+| Profile | `GET / PATCH /api/v1/users/profile` |
+| Voice Analysis | `POST /api/v1/analysis/upload`, `/sessions/start`, `/sessions/:id/chunk`, `/sessions/:id/end` |
+| Family Verification | `GET / POST /api/v1/family`, `POST /api/v1/family/:id/verify`, `/challenge/otp` |
+| Pre-Payment Risk | `POST /api/v1/payments/assess`, `GET /api/v1/payments/watchlist-check` |
+| Evidence & Incidents | `GET / POST /api/v1/incidents`, `GET /api/v1/incidents/:id/1930-dossier`, `GET /api/v1/evidence/incident/:id/verify` |
+| Cyber Cell Ops | `GET /api/v1/cyber-cell/dashboard/overview`, `/graph/links`, `/clusters`, `/incidents` |
+| WebSockets | `ws://localhost:5000/ws/live`, `ws://localhost:5000/ws/cyber-cell` |
 
-```
-src/
-├── components/
-│   ├── auth/         # Auth layout, signal visual, password strength meter
-│   ├── brand/        # EchoTrace circular logo mark
-│   ├── landing/      # Landing page sections & moving pulse hero panel
-│   ├── profile/      # Reusable profile card & dropdown
-│   └── ui/           # Button, Input, Badge, Card, InfoTip, PulseWaveform,
-│                     # ConfirmDialog, EmptyState, ErrorBoundary, Pagination, Skeleton
-├── constants/        # Routes & navigation configuration
-├── data/             # Synthetic mock datasets (Phases 1–3)
-├── hooks/            # Auth, Theme (Obsidian Dark default), Toast, ReducedMotion
-├── layouts/          # Persistent AppLayout shell
-├── lib/              # Utility helpers & password evaluator
-├── pages/            # Public & authenticated workspace pages
-└── types/            # TypeScript interfaces
-```
+## Deployment
 
+### Frontend (Vercel)
+- Connected to `https://github.com/YugNanda/EchoTrace` (`main` → **https://echotrace-mu.vercel.app**)
+- Build command: `npm run build` · Output directory: `dist`
+- Configured with `vercel.json` SPA rewrites (excludes `/api/*` and `/assets/*`).
+
+### Backend (Node.js 22 Host)
+Because the backend uses persistent **WebSockets** and **SQLite / PostgreSQL**, deploy the `backend/` folder to a Node.js 22 host (Render, Railway, Fly.io, or Docker using `backend/Dockerfile` / `backend/docker-compose.yml`):
+1. Set environment variables from `backend/.env.example` (rotate `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET`).
+2. Ensure `CORS_ORIGINS` includes `https://echotrace-mu.vercel.app`.
+3. In **Vercel Project Settings → Environment Variables**, set:
+   ```text
+   VITE_API_BASE_URL=https://<your-backend-host>/api/v1
+   ```
+4. Trigger a redeploy on Vercel — the topbar switches automatically from **Demo Mode** to **Live API**.

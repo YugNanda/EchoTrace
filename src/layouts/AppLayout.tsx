@@ -57,7 +57,7 @@ interface AppLayoutProps {
 export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { user, signOut, backendStatus } = useAuth();
   const { pushToast } = useToast();
 
   const [collapsed, setCollapsed] = useState(false);
@@ -363,9 +363,13 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
               <Search className="h-3.5 w-3.5" />
             </button>
 
-            {/* Security Status */}
-            <Badge tone="success" dot className="hidden xl:inline-flex">
-              Protected
+            {/* Backend Connection Status */}
+            <Badge
+              tone={backendStatus === 'connected' ? 'success' : 'neutral'}
+              dot
+              className="hidden xl:inline-flex"
+            >
+              {backendStatus === 'connected' ? 'Live API' : 'Demo Mode'}
             </Badge>
 
             {/* Theme toggle */}

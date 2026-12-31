@@ -24,7 +24,7 @@ export function PulseWaveform({
 }: PulseWaveformProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const reducedMotion = useReducedMotion();
-  const { isLight } = useTheme();
+  const { theme } = useTheme();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -36,41 +36,84 @@ export function PulseWaveform({
     let width = 0;
     let offset = 0;
 
+    const isDawn = theme === 'rose-pine-dawn';
+    const isLatte = theme === 'catppuccin-latte';
+
     const palette = (() => {
       if (variant === 'alert') {
+        const primary = isDawn ? '#b4637a' : isLatte ? '#d20f39' : '#f87171';
         return {
-          primary: isLight ? '#dc2626' : '#f87171',
-          secondary: isLight ? 'rgba(220, 38, 38, 0.28)' : 'rgba(248, 113, 113, 0.28)',
-          fill: isLight ? 'rgba(220, 38, 38, 0.08)' : 'rgba(248, 113, 113, 0.09)',
-          dot: isLight ? '#dc2626' : '#f87171',
+          primary,
+          secondary: isDawn
+            ? 'rgba(180, 99, 122, 0.28)'
+            : isLatte
+              ? 'rgba(210, 15, 57, 0.26)'
+              : 'rgba(248, 113, 113, 0.28)',
+          fill: isDawn
+            ? 'rgba(180, 99, 122, 0.09)'
+            : isLatte
+              ? 'rgba(210, 15, 57, 0.08)'
+              : 'rgba(248, 113, 113, 0.09)',
+          dot: primary,
         };
       }
       if (variant === 'caution') {
+        const primary = isDawn ? '#c27803' : isLatte ? '#df8e1d' : '#fbbf24';
         return {
-          primary: isLight ? '#b45309' : '#fbbf24',
-          secondary: isLight ? 'rgba(180, 83, 9, 0.26)' : 'rgba(251, 191, 36, 0.26)',
-          fill: isLight ? 'rgba(180, 83, 9, 0.07)' : 'rgba(251, 191, 36, 0.08)',
-          dot: isLight ? '#b45309' : '#fbbf24',
+          primary,
+          secondary: isDawn
+            ? 'rgba(194, 120, 3, 0.26)'
+            : isLatte
+              ? 'rgba(223, 142, 29, 0.26)'
+              : 'rgba(251, 191, 36, 0.26)',
+          fill: isDawn
+            ? 'rgba(194, 120, 3, 0.07)'
+            : isLatte
+              ? 'rgba(223, 142, 29, 0.07)'
+              : 'rgba(251, 191, 36, 0.08)',
+          dot: primary,
         };
       }
       if (variant === 'idle') {
+        const primary = isDawn ? '#908ca0' : isLatte ? '#7c7f93' : '#64748b';
         return {
-          primary: isLight ? '#6f8084' : '#64748b',
-          secondary: isLight ? 'rgba(111, 128, 132, 0.25)' : 'rgba(100, 116, 139, 0.25)',
-          fill: isLight ? 'rgba(111, 128, 132, 0.05)' : 'rgba(100, 116, 139, 0.05)',
-          dot: isLight ? '#6f8084' : '#64748b',
+          primary,
+          secondary: isDawn
+            ? 'rgba(144, 140, 160, 0.25)'
+            : isLatte
+              ? 'rgba(124, 127, 147, 0.25)'
+              : 'rgba(100, 116, 139, 0.25)',
+          fill: 'rgba(124, 127, 147, 0.05)',
+          dot: primary,
         };
       }
+      const primary = isDawn ? '#286983' : isLatte ? '#179299' : '#22d3ee';
       return {
-        primary: isLight ? '#0891b2' : '#22d3ee',
-        secondary: isLight ? 'rgba(8, 145, 178, 0.25)' : 'rgba(52, 211, 153, 0.30)',
-        fill: isLight ? 'rgba(8, 145, 178, 0.08)' : 'rgba(34, 211, 238, 0.08)',
-        dot: isLight ? '#0891b2' : '#22d3ee',
+        primary,
+        secondary: isDawn
+          ? 'rgba(86, 148, 159, 0.30)'
+          : isLatte
+            ? 'rgba(32, 159, 181, 0.28)'
+            : 'rgba(52, 211, 153, 0.30)',
+        fill: isDawn
+          ? 'rgba(40, 105, 131, 0.09)'
+          : isLatte
+            ? 'rgba(23, 146, 153, 0.08)'
+            : 'rgba(34, 211, 238, 0.08)',
+        dot: primary,
       };
     })();
 
-    const gridColor = isLight ? 'rgba(147, 161, 161, 0.26)' : 'rgba(37, 50, 68, 0.52)';
-    const baselineColor = isLight ? 'rgba(111, 128, 132, 0.35)' : 'rgba(50, 67, 89, 0.65)';
+    const gridColor = isDawn
+      ? 'rgba(152, 147, 165, 0.22)'
+      : isLatte
+        ? 'rgba(140, 143, 161, 0.22)'
+        : 'rgba(37, 50, 68, 0.52)';
+    const baselineColor = isDawn
+      ? 'rgba(121, 117, 147, 0.34)'
+      : isLatte
+        ? 'rgba(108, 111, 133, 0.32)'
+        : 'rgba(50, 67, 89, 0.65)';
 
     const resize = () => {
       const parent = canvas.parentElement;
@@ -206,7 +249,7 @@ export function PulseWaveform({
       window.cancelAnimationFrame(rafId);
       observer.disconnect();
     };
-  }, [variant, height, active, speed, reducedMotion, isLight]);
+  }, [variant, height, active, speed, reducedMotion, theme]);
 
   return (
     <div className={cn('relative w-full overflow-hidden', className)} style={{ height }}>

@@ -46,18 +46,41 @@ const KPI_ICONS = {
 export function OverviewPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { isLight } = useTheme();
+  const { theme } = useTheme();
 
-  const chartColors = {
-    grid: isLight ? '#d3cbb6' : '#253244',
-    axis: isLight ? '#6f8084' : '#64748b',
-    cyan: isLight ? '#0891b2' : '#22d3ee',
-    critical: isLight ? '#dc2626' : '#f87171',
-    warning: isLight ? '#b45309' : '#fbbf24',
-    tooltipBg: isLight ? '#fdf6e3' : '#121923',
-    tooltipBorder: isLight ? '#d3cbb6' : '#253244',
-    tooltipText: isLight ? '#073642' : '#f8fafc',
-  };
+  const chartColors =
+    theme === 'rose-pine-dawn'
+      ? {
+          grid: '#dfdad9',
+          axis: '#797593',
+          cyan: '#286983',
+          critical: '#b4637a',
+          warning: '#c27803',
+          tooltipBg: '#fffaf3',
+          tooltipBorder: '#dfdad9',
+          tooltipText: '#575279',
+        }
+      : theme === 'catppuccin-latte'
+        ? {
+            grid: '#ccd0da',
+            axis: '#6c6f85',
+            cyan: '#179299',
+            critical: '#d20f39',
+            warning: '#df8e1d',
+            tooltipBg: '#f7f8fb',
+            tooltipBorder: '#ccd0da',
+            tooltipText: '#4c4f69',
+          }
+        : {
+            grid: '#253244',
+            axis: '#64748b',
+            cyan: '#22d3ee',
+            critical: '#f87171',
+            warning: '#fbbf24',
+            tooltipBg: '#121923',
+            tooltipBorder: '#253244',
+            tooltipText: '#f8fafc',
+          };
 
   return (
     <AppLayout title="Security Overview" breadcrumb="Dashboard">

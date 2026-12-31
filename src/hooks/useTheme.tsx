@@ -1,13 +1,24 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
-export type ThemeMode = 'dark' | 'solarized-light';
+export type ThemeMode = 'rose-pine-dawn' | 'catppuccin-latte' | 'dark';
 
-const STORAGE_KEY = 'echotrace.theme.v2';
+export const THEME_ORDER: ThemeMode[] = ['rose-pine-dawn', 'catppuccin-latte', 'dark'];
+
+export const THEME_LABELS: Record<ThemeMode, string> = {
+  'rose-pine-dawn': 'Rosé Pine Dawn',
+  'catppuccin-latte': 'Catppuccin Latte',
+  dark: 'Obsidian Dark',
+};
+
+const STORAGE_KEY = 'echotrace.theme.v3';
 
 interface ThemeContextValue {
   theme: ThemeMode;
   isLight: boolean;
+  label: string;
+  nextTheme: ThemeMode;
+  nextLabel: string;
   setTheme: (mode: ThemeMode) => void;
   toggleTheme: () => void;
 }
@@ -17,19 +28,23 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 function loadInitialTheme(): ThemeMode {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === 'solarized-light' || saved === 'dark') return saved;
+    if (saved === 'rose-pine-dawn' || saved === 'catppuccin-latte' || saved === 'dark') {
+      return saved;
+    }
   } catch {
     // ignore storage errors
   }
-  return 'solarized-light';
+  return 'rose-pine-dawn';
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>(() => loadInitialTheme());
 
   useEffect(() => {
+    const isLightMode = theme !== 'dark';
     document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.setAttribute('data-light-theme', String(isLightMode));
+    document.documentElement.classList.toggle('dark', !isLightMode);
     try {
       window.localStorage.setItem(STORAGE_KEY, theme);
     } catch {
@@ -40,18 +55,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback((mode: ThemeMode) => setThemeState(mode), []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => (prev === 'dark' ? 'solarized-light' : 'dark'));
+    setThemeState((prev) => {
+      const idx = THEME_ORDER.indexOf(prev);
+      return THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+    });
   }, []);
 
-  const value = useMemo(
-    () => ({
+  const value = useMemo(() => {
+    const idx = THEME_ORDER.indexOf(theme);
+    const nextTheme = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+    return {
       theme,
-      isLight: theme === 'solarized-light',
+      isLight: theme !== 'dark',
+      label: THEME_LABELS[theme],
+      nextTheme,
+      nextLabel: THEME_LABELS[nextTheme],
       setTheme,
       toggleTheme,
-    }),
-    [theme, setTheme, toggleTheme]
-  );
+    };
+  }, [theme, setTheme, toggleTheme]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
@@ -61,4 +83,3 @@ export function useTheme(): ThemeContextValue {
   if (!ctx) throw new Error('useTheme must be used inside ThemeProvider');
   return ctx;
 }
-

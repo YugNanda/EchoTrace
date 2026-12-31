@@ -14,14 +14,48 @@ import type { CyberCellCase, NetworkNode } from '@/types/phase3';
 import { cn } from '@/lib/utils';
 
 export function CyberCellPage() {
-  const { isLight } = useTheme();
+  const { theme } = useTheme();
   const [selectedCase, setSelectedCase] = useState<CyberCellCase>(CYBER_CELL_CASES[0]);
   const [activeNode, setActiveNode] = useState<NetworkNode>(CASE_NETWORK_NODES[2]);
 
+  const svgPalette =
+    theme === 'rose-pine-dawn'
+      ? {
+          pattern: '#286983',
+          number: '#c27803',
+          case: '#b4637a',
+          edge: '#cecacd',
+          nodeFill: '#f2e9e1',
+          nodeStroke: '#c8c1c5',
+          title: '#575279',
+          sub: '#6e6a86',
+        }
+      : theme === 'catppuccin-latte'
+        ? {
+            pattern: '#179299',
+            number: '#df8e1d',
+            case: '#d20f39',
+            edge: '#bcc0cc',
+            nodeFill: '#f7f8fb',
+            nodeStroke: '#bcc0cc',
+            title: '#4c4f69',
+            sub: '#5c5f77',
+          }
+        : {
+            pattern: '#22d3ee',
+            number: '#fbbf24',
+            case: '#f87171',
+            edge: '#2b3a4f',
+            nodeFill: '#121923',
+            nodeStroke: '#253244',
+            title: '#f8fafc',
+            sub: '#94a3b8',
+          };
+
   const nodeColor = (kind: NetworkNode['kind']) => {
-    if (kind === 'pattern') return isLight ? '#0891b2' : '#22d3ee';
-    if (kind === 'number') return isLight ? '#b45309' : '#fbbf24';
-    return isLight ? '#dc2626' : '#f87171';
+    if (kind === 'pattern') return svgPalette.pattern;
+    if (kind === 'number') return svgPalette.number;
+    return svgPalette.case;
   };
 
   return (
@@ -104,15 +138,7 @@ export function CyberCellPage() {
                         y1={from.y}
                         x2={to.x}
                         y2={to.y}
-                        stroke={
-                          highlighted
-                            ? isLight
-                              ? '#0891b2'
-                              : '#22d3ee'
-                            : isLight
-                              ? '#c8bfa7'
-                              : '#2b3a4f'
-                        }
+                        stroke={highlighted ? svgPalette.pattern : svgPalette.edge}
                         strokeWidth={highlighted ? 2 : 1.25}
                         strokeDasharray={highlighted ? undefined : '4 3'}
                       />
@@ -137,15 +163,15 @@ export function CyberCellPage() {
                         width={136}
                         height={52}
                         rx={6}
-                        fill={isLight ? '#eee8d5' : '#121923'}
-                        stroke={selected ? accent : isLight ? '#b8af98' : '#253244'}
+                        fill={svgPalette.nodeFill}
+                        stroke={selected ? accent : svgPalette.nodeStroke}
                         strokeWidth={selected ? 2 : 1.1}
                       />
                       <circle cx={-52} cy={0} r={4.5} fill={accent} />
                       <text
                         x={-40}
                         y={-4}
-                        fill={isLight ? '#073642' : '#f8fafc'}
+                        fill={svgPalette.title}
                         fontSize="11.5"
                         fontWeight="600"
                         fontFamily="JetBrains Mono, monospace"
@@ -155,7 +181,7 @@ export function CyberCellPage() {
                       <text
                         x={-40}
                         y={13}
-                        fill={isLight ? '#486068' : '#94a3b8'}
+                        fill={svgPalette.sub}
                         fontSize="10"
                         fontFamily="Inter, sans-serif"
                       >

@@ -11,7 +11,7 @@ interface TechnicalCanvasProps {
 
 /**
  * Restrained HTML5 Canvas technical backdrop adapting cleanly to
- * Obsidian Dark and Solarized Light themes.
+ * Rosé Pine Dawn, Catppuccin Latte, and Obsidian Dark themes.
  */
 export function TechnicalCanvas({
   className,
@@ -20,7 +20,7 @@ export function TechnicalCanvas({
 }: TechnicalCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const reducedMotion = useReducedMotion();
-  const { isLight } = useTheme();
+  const { theme } = useTheme();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -49,13 +49,17 @@ export function TechnicalCanvas({
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
 
+      const isDawn = theme === 'rose-pine-dawn';
+      const isLatte = theme === 'catppuccin-latte';
       const gridSize = mode === 'signal' ? 40 : 48;
-      const lineAlpha = intensity === 'low' ? (isLight ? 0.16 : 0.14) : isLight ? 0.24 : 0.22;
-      const crossAlpha = intensity === 'low' ? 0.2 : 0.3;
+      const lineAlpha = intensity === 'low' ? 0.14 : 0.2;
+      const crossAlpha = intensity === 'low' ? 0.2 : 0.28;
 
-      ctx.strokeStyle = isLight
-        ? `rgba(147, 161, 161, ${lineAlpha})`
-        : `rgba(37, 50, 68, ${lineAlpha})`;
+      ctx.strokeStyle = isDawn
+        ? `rgba(152, 147, 165, ${lineAlpha})`
+        : isLatte
+          ? `rgba(140, 143, 161, ${lineAlpha})`
+          : `rgba(37, 50, 68, ${lineAlpha})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = 0; x <= width; x += gridSize) {
@@ -70,9 +74,11 @@ export function TechnicalCanvas({
       }
       ctx.stroke();
 
-      ctx.strokeStyle = isLight
-        ? `rgba(8, 145, 178, ${crossAlpha})`
-        : `rgba(56, 189, 248, ${crossAlpha})`;
+      ctx.strokeStyle = isDawn
+        ? `rgba(40, 105, 131, ${crossAlpha})`
+        : isLatte
+          ? `rgba(23, 146, 153, ${crossAlpha})`
+          : `rgba(56, 189, 248, ${crossAlpha})`;
       for (let x = gridSize; x < width; x += gridSize * 2) {
         for (let y = gridSize; y < height; y += gridSize * 2) {
           ctx.beginPath();
@@ -91,13 +97,21 @@ export function TechnicalCanvas({
             amp: 24,
             freq: 0.011,
             speed: 1,
-            color: isLight ? 'rgba(8, 145, 178, 0.22)' : 'rgba(34, 211, 238, 0.22)',
+            color: isDawn
+              ? 'rgba(40, 105, 131, 0.24)'
+              : isLatte
+                ? 'rgba(23, 146, 153, 0.22)'
+                : 'rgba(34, 211, 238, 0.22)',
           },
           {
             amp: 14,
             freq: 0.019,
             speed: -0.65,
-            color: isLight ? 'rgba(2, 132, 199, 0.14)' : 'rgba(56, 189, 248, 0.13)',
+            color: isDawn
+              ? 'rgba(180, 99, 122, 0.16)'
+              : isLatte
+                ? 'rgba(32, 159, 181, 0.14)'
+                : 'rgba(56, 189, 248, 0.13)',
           },
         ];
 
@@ -137,7 +151,7 @@ export function TechnicalCanvas({
       window.cancelAnimationFrame(rafId);
       observer.disconnect();
     };
-  }, [mode, intensity, reducedMotion, isLight]);
+  }, [mode, intensity, reducedMotion, theme]);
 
   return (
     <canvas

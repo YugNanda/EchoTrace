@@ -1,0 +1,217 @@
+import { useEffect, useRef } from 'react';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { useTheme } from '@/hooks/useTheme';
+import { cn } from '@/lib/utils';
+
+interface PulseWaveformProps {
+  variant?: 'nominal' | 'alert' | 'caution' | 'idle';
+  height?: number;
+  active?: boolean;
+  speed?: number;
+  className?: string;
+}
+
+/**
+ * Smooth moving acoustic pulse oscilloscope rendered on HTML5 Canvas.
+ * Replaces static rectangular bars with a calibrated, continuous signal trace.
+ */
+export function PulseWaveform({
+  variant = 'nominal',
+  height = 96,
+  active = true,
+  speed = 1,
+  className,
+}: PulseWaveformProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const reducedMotion = useReducedMotion();
+  const { isLight } = useTheme();
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let rafId = 0;
+    let width = 0;
+    let offset = 0;
+
+    const palette = (() => {
+      if (variant === 'alert') {
+        return {
+          primary: isLight ? '#dc2626' : '#f87171',
+          secondary: isLight ? 'rgba(220, 38, 38, 0.28)' : 'rgba(248, 113, 113, 0.28)',
+          fill: isLight ? 'rgba(220, 38, 38, 0.08)' : 'rgba(248, 113, 113, 0.09)',
+          dot: isLight ? '#dc2626' : '#f87171',
+        };
+      }
+      if (variant === 'caution') {
+        return {
+          primary: isLight ? '#b45309' : '#fbbf24',
+          secondary: isLight ? 'rgba(180, 83, 9, 0.26)' : 'rgba(251, 191, 36, 0.26)',
+          fill: isLight ? 'rgba(180, 83, 9, 0.07)' : 'rgba(251, 191, 36, 0.08)',
+          dot: isLight ? '#b45309' : '#fbbf24',
+        };
+      }
+      if (variant === 'idle') {
+        return {
+          primary: isLight ? '#6f8084' : '#64748b',
+          secondary: isLight ? 'rgba(111, 128, 132, 0.25)' : 'rgba(100, 116, 139, 0.25)',
+          fill: isLight ? 'rgba(111, 128, 132, 0.05)' : 'rgba(100, 116, 139, 0.05)',
+          dot: isLight ? '#6f8084' : '#64748b',
+        };
+      }
+      return {
+        primary: isLight ? '#0891b2' : '#22d3ee',
+        secondary: isLight ? 'rgba(8, 145, 178, 0.25)' : 'rgba(52, 211, 153, 0.30)',
+        fill: isLight ? 'rgba(8, 145, 178, 0.08)' : 'rgba(34, 211, 238, 0.08)',
+        dot: isLight ? '#0891b2' : '#22d3ee',
+      };
+    })();
+
+    const gridColor = isLight ? 'rgba(147, 161, 161, 0.26)' : 'rgba(37, 50, 68, 0.52)';
+    const baselineColor = isLight ? 'rgba(111, 128, 132, 0.35)' : 'rgba(50, 67, 89, 0.65)';
+
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = parent.clientWidth;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const pulseEnvelope = (t: number, sharp: boolean): number => {
+      // Smooth repeating acoustic/cardiac-style pulse packet
+      const period = sharp ? 0.22 : 0.29;
+      const local = ((t % period) + period) % period;
+      const norm = local / period;
+
+      // Primary sharp spike + small echo lobe + calm baseline
+      const p1 = Math.exp(-Math.pow((norm - 0.34) / (sharp ? 0.036 : 0.048), 2));
+      const p2 = -0.52 * Math.exp(-Math.pow((norm - 0.41) / (sharp ? 0.028 : 0.038), 2));
+      const p3 = 0.28 * Math.exp(-Math.pow((norm - 0.54) / 0.055, 2));
+      const p0 = 0.14 * Math.exp(-Math.pow((norm - 0.22) / 0.04, 2));
+      return p0 + p1 + p2 + p3;
+    };
+
+    const sampleY = (x: number, phaseShift: number, centerY: number, amp: number, echo = false) => {
+      const u = x / Math.max(width, 1);
+      const t = u + phaseShift * 0.0022;
+      const edgeFade = Math.sin(u * Math.PI);
+      const envelope = 0.35 + 0.65 * Math.pow(edgeFade, 0.45);
+
+      if (variant === 'idle') {
+        return centerY + Math.sin(t * 24) * 2.5 * envelope;
+      }
+
+      const sharp = variant === 'alert';
+      const carrier = pulseEnvelope(t + (echo ? 0.04 : 0), sharp);
+      const harmonic = sharp
+        ? Math.sin(t * 96) * 0.12 * Math.abs(carrier)
+        : Math.sin(t * 42) * 0.08 * envelope;
+      return centerY - (carrier + harmonic) * amp * envelope;
+    };
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+      const centerY = height * 0.54;
+      const amp = height * (variant === 'alert' ? 0.4 : 0.34);
+
+      // Subtle calibration grid lines
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const colStep = 48;
+      for (let x = colStep; x < width; x += colStep) {
+        ctx.moveTo(Math.floor(x) + 0.5, 0);
+        ctx.lineTo(Math.floor(x) + 0.5, height);
+      }
+      ctx.stroke();
+
+      // Center horizontal reference axis
+      ctx.strokeStyle = baselineColor;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, Math.floor(centerY) + 0.5);
+      ctx.lineTo(width, Math.floor(centerY) + 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Secondary trailing echo wave
+      ctx.beginPath();
+      ctx.strokeStyle = palette.secondary;
+      ctx.lineWidth = 1.2;
+      for (let x = 0; x <= width; x += 2) {
+        const y = sampleY(x, offset - 8, centerY, amp * 0.65, true);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Primary moving pulse wave + subtle fill beneath curve
+      ctx.beginPath();
+      for (let x = 0; x <= width; x += 2) {
+        const y = sampleY(x, offset, centerY, amp);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = palette.primary;
+      ctx.lineWidth = 1.85;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Soft gradient fade fill under the pulse
+      ctx.lineTo(width, centerY);
+      ctx.lineTo(0, centerY);
+      ctx.closePath();
+      ctx.fillStyle = palette.fill;
+      ctx.fill();
+
+      // Moving focal scan head dot along the wave
+      const headX = active && !reducedMotion
+        ? ((offset * 2.1) % Math.max(width, 1) + width) % Math.max(width, 1)
+        : width * 0.62;
+      const headY = sampleY(headX, offset, centerY, amp);
+      ctx.beginPath();
+      ctx.arc(headX, headY, 3, 0, Math.PI * 2);
+      ctx.fillStyle = palette.dot;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(headX, headY, 6.5, 0, Math.PI * 2);
+      ctx.strokeStyle = palette.secondary;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      if (active && !reducedMotion) {
+        offset += 1.05 * speed;
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    resize();
+    render();
+
+    const observer = new ResizeObserver(() => {
+      resize();
+      if (!active || reducedMotion) render();
+    });
+    if (canvas.parentElement) observer.observe(canvas.parentElement);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [variant, height, active, speed, reducedMotion, isLight]);
+
+  return (
+    <div className={cn('relative w-full overflow-hidden', className)} style={{ height }}>
+      <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full" />
+    </div>
+  );
+}
+

@@ -1,0 +1,588 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Archive,
+  AudioWaveform,
+  Bell,
+  ChevronRight,
+  FileWarning,
+  HelpCircle,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Network,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PhoneCall,
+  Radio,
+  Search,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import { EchoTraceLogo } from '@/components/brand/EchoTraceLogo';
+import { ProfileDropdown } from '@/components/profile/ProfileDropdown';
+import { Badge } from '@/components/ui/Badge';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { APP_NAV_ITEMS, BRAND, ROUTES } from '@/constants';
+import { RECENT_ALERTS, RECENT_VOICE_ANALYSES } from '@/data/mockPhase2';
+import { INITIAL_EVIDENCE_ITEMS } from '@/data/mockPhase3';
+import { useAuth } from '@/hooks/useAuth';
+import { useToast } from '@/hooks/useToast';
+import { cn } from '@/lib/utils';
+
+const NAV_ICON_MAP = {
+  LayoutDashboard,
+  AudioWaveform,
+  Radio,
+  UserCheck,
+  ShieldAlert,
+  Archive,
+  FileWarning,
+  Network,
+  PhoneCall,
+  Settings,
+} as const;
+
+interface AppLayoutProps {
+  title: string;
+  breadcrumb?: string;
+  children: ReactNode;
+}
+
+export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+  const { pushToast } = useToast();
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  const notifRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setSearchOpen(false);
+        setHelpOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClickOutside);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClickOutside);
+    };
+  }, []);
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const pages = APP_NAV_ITEMS.filter(
+      (item) => !q || item.label.toLowerCase().includes(q)
+    ).map((item) => ({
+      type: 'Module' as const,
+      label: item.label,
+      meta: 'staged' in item ? 'Phase 3' : 'EchoTrace Workspace',
+      path: item.path,
+    }));
+
+    const records = RECENT_VOICE_ANALYSES.filter(
+      (rec) =>
+        !q ||
+        rec.title.toLowerCase().includes(q) ||
+        rec.id.toLowerCase().includes(q) ||
+        rec.fileName.toLowerCase().includes(q)
+    ).map((rec) => ({
+      type: 'Analysis' as const,
+      label: rec.title,
+      meta: `${rec.id} · ${rec.classification}`,
+      path: ROUTES.voiceAnalysis,
+    }));
+
+    const evidence = INITIAL_EVIDENCE_ITEMS.filter(
+      (ev) =>
+        !q ||
+        ev.id.toLowerCase().includes(q) ||
+        ev.title.toLowerCase().includes(q) ||
+        ev.fileName.toLowerCase().includes(q)
+    ).map((ev) => ({
+      type: 'Evidence' as const,
+      label: ev.title,
+      meta: `${ev.id} · ${ev.integrityStatus}`,
+      path: ROUTES.evidenceVault,
+    }));
+
+    return [...pages, ...records, ...evidence].slice(0, 9);
+  }, [searchQuery]);
+
+  if (!user) return null;
+
+  const handleSignOut = () => {
+    signOut();
+    pushToast({
+      variant: 'info',
+      title: 'Signed out',
+      description: 'Local EchoTrace demonstration session cleared.',
+    });
+    navigate(ROUTES.login, { replace: true });
+  };
+
+  const renderNavLinks = (isCollapsed: boolean) => (
+    <nav aria-label="Workspace navigation" className="flex-1 space-y-1 px-2.5 py-3">
+      {APP_NAV_ITEMS.map((item) => {
+        const Icon = NAV_ICON_MAP[item.icon];
+        return (
+          <NavLink
+            key={item.id}
+            to={item.path}
+            title={isCollapsed ? item.label : undefined}
+            className={({ isActive }) =>
+              cn(
+                'group flex items-center gap-2.5 rounded-md border px-2.5 py-2 text-[13px] font-medium transition-colors',
+                isActive
+                  ? 'border-et-cyan/35 bg-et-elevated text-et-text'
+                  : 'border-transparent text-et-text-secondary hover:bg-et-surface hover:text-et-text',
+                isCollapsed && 'justify-center px-0'
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Icon
+                  className={cn(
+                    'h-4 w-4 shrink-0',
+                    isActive ? 'text-et-cyan' : 'text-et-text-muted group-hover:text-et-text-secondary'
+                  )}
+                  aria-hidden="true"
+                />
+                {!isCollapsed && (
+                  <span className="truncate">{item.label}</span>
+                )}
+              </>
+            )}
+          </NavLink>
+        );
+      })}
+    </nav>
+  );
+
+  const renderSidebarFooter = (isCollapsed: boolean) => (
+    <div className="border-t border-et-border p-2.5">
+      {!isCollapsed && (
+        <div className="mb-2 flex items-center gap-2.5 rounded-md border border-et-border bg-et-surface px-2.5 py-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-et-cyan/30 bg-et-bg font-mono text-[10.5px] font-semibold text-et-cyan">
+            {user.avatarInitials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[12px] font-medium text-et-text">{user.fullName}</p>
+            <p className="flex items-center gap-1 font-mono text-[10px] text-et-success">
+              <span className="h-1.5 w-1.5 rounded-full bg-et-success" aria-hidden="true" />
+              <span>Verified Demo</span>
+            </p>
+          </div>
+        </div>
+      )}
+      <div className={cn('flex gap-1', isCollapsed ? 'flex-col items-center' : 'flex-row')}>
+        <button
+          type="button"
+          onClick={() => setHelpOpen(true)}
+          title="Help & Support"
+          className={cn(
+            'flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-et-border bg-et-bg px-2 text-[11.5px] text-et-text-secondary transition-colors hover:border-et-border-strong hover:text-et-text',
+            isCollapsed ? 'w-9' : 'flex-1'
+          )}
+        >
+          <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {!isCollapsed && <span>Help</span>}
+        </button>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          title="Sign Out"
+          className={cn(
+            'flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-et-border bg-et-bg px-2 text-[11.5px] text-et-critical transition-colors hover:border-et-critical/40 hover:bg-et-critical/10',
+            isCollapsed ? 'w-9' : 'flex-1'
+          )}
+        >
+          <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {!isCollapsed && <span>Logout</span>}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-et-bg text-et-text">
+      {/* Desktop sidebar */}
+      <aside
+        className={cn(
+          'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-et-border bg-et-secondary transition-[width] duration-200 lg:flex',
+          collapsed ? 'w-[68px]' : 'w-[238px]'
+        )}
+      >
+        <div
+          className={cn(
+            'flex h-14 items-center border-b border-et-border px-3.5',
+            collapsed ? 'justify-center' : 'justify-between'
+          )}
+        >
+          <Link to={ROUTES.overview} aria-label="EchoTrace Overview">
+            <EchoTraceLogo size="sm" showWordmark={!collapsed} />
+          </Link>
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => setCollapsed(true)}
+              aria-label="Collapse sidebar"
+              className="cursor-pointer rounded p-1 text-et-text-muted transition-colors hover:bg-et-surface hover:text-et-text"
+            >
+              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        {collapsed && (
+          <div className="flex justify-center pt-2">
+            <button
+              type="button"
+              onClick={() => setCollapsed(false)}
+              aria-label="Expand sidebar"
+              className="cursor-pointer rounded p-1.5 text-et-text-muted transition-colors hover:bg-et-surface hover:text-et-text"
+            >
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {renderNavLinks(collapsed)}
+        {renderSidebarFooter(collapsed)}
+      </aside>
+
+      {/* Mobile drawer */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs lg:hidden"
+            onClick={() => setMobileOpen(false)}
+          >
+            <motion.aside
+              initial={{ x: -260 }}
+              animate={{ x: 0 }}
+              exit={{ x: -260 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-full w-64 flex-col border-r border-et-border bg-et-secondary"
+            >
+              <div className="flex h-14 items-center justify-between border-b border-et-border px-4">
+                <EchoTraceLogo size="sm" />
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Close navigation"
+                  className="cursor-pointer rounded p-1 text-et-text-muted hover:text-et-text"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {renderNavLinks(false)}
+              {renderSidebarFooter(false)}
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Main workspace column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Topbar */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-et-border bg-et-secondary/95 px-4 backdrop-blur-sm sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation menu"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-et-border bg-et-surface text-et-text lg:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] text-et-text-muted">
+                <span>EchoTrace</span>
+                <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{breadcrumb ?? 'Workspace'}</span>
+              </div>
+              <h1 className="truncate text-[14.5px] font-semibold tracking-[-0.01em] text-et-text">
+                {title}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Global search button */}
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="hidden h-9 cursor-pointer items-center gap-2 rounded-md border border-et-border bg-et-bg px-3 text-[12px] text-et-text-muted transition-colors hover:border-et-border-strong hover:text-et-text md:inline-flex"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Search...</span>
+              <kbd className="rounded border border-et-border bg-et-surface px-1.5 py-0.5 font-mono text-[9.5px]">
+                ⌘K
+              </kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Open global search"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-et-border bg-et-surface text-et-text-secondary md:hidden"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+
+            {/* Security Status */}
+            <Badge tone="success" dot className="hidden xl:inline-flex">
+              Protected
+            </Badge>
+
+            {/* Theme toggle */}
+            <ThemeToggle compact />
+
+            {/* Notification Center */}
+            <div ref={notifRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((prev) => !prev)}
+                aria-label="Notifications"
+                aria-expanded={notifOpen}
+                className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-et-border bg-et-surface text-et-text-secondary transition-colors hover:border-et-border-strong hover:text-et-text"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-et-critical"
+                />
+              </button>
+
+              <AnimatePresence>
+                {notifOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                    transition={{ duration: 0.15 }}
+                    className="popover-shadow absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-lg border border-et-border bg-et-surface"
+                  >
+                    <div className="flex items-center justify-between border-b border-et-border bg-et-secondary px-3.5 py-2.5">
+                      <span className="text-[12.5px] font-semibold text-et-text">
+                        Security Alerts
+                      </span>
+                      <span className="font-mono text-[10px] text-et-text-muted">Mock Feed</span>
+                    </div>
+                    <div className="divide-y divide-et-border">
+                      {RECENT_ALERTS.map((alert) => (
+                        <div key={alert.id} className="px-3.5 py-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={cn(
+                                'font-mono text-[10px] uppercase',
+                                alert.severity === 'critical'
+                                  ? 'text-et-critical'
+                                  : alert.severity === 'warning'
+                                    ? 'text-et-warning'
+                                    : 'text-et-cyan'
+                              )}
+                            >
+                              {alert.module}
+                            </span>
+                            <span className="font-mono text-[10px] text-et-text-muted tabular">
+                              {alert.time}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[12.5px] font-medium text-et-text">
+                            {alert.title}
+                          </p>
+                          <p className="mt-0.5 text-[11.5px] leading-snug text-et-text-secondary">
+                            {alert.detail}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <ProfileDropdown
+              user={user}
+              onOpenSettings={() => navigate(ROUTES.profile)}
+              onSignOut={handleSignOut}
+            />
+          </div>
+        </header>
+
+        {/* Page Content */}
+        <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 sm:p-6">
+          {children}
+        </main>
+      </div>
+
+      {/* Global Search Modal */}
+      <AnimatePresence>
+        {searchOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-4 pt-20 backdrop-blur-xs"
+            onClick={() => setSearchOpen(false)}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Global workspace search"
+              initial={{ opacity: 0, y: -8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.98 }}
+              transition={{ duration: 0.15 }}
+              onClick={(e) => e.stopPropagation()}
+              className="popover-shadow w-full max-w-lg overflow-hidden rounded-lg border border-et-border bg-et-surface"
+            >
+              <div className="flex items-center gap-2.5 border-b border-et-border px-3.5 py-2.5">
+                <Search className="h-4 w-4 text-et-text-muted" aria-hidden="true" />
+                <input
+                  autoFocus
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Jump to module or voice analysis ID..."
+                  className="w-full bg-transparent text-[13.5px] text-et-text placeholder:text-et-text-muted focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(false)}
+                  aria-label="Close search"
+                  className="cursor-pointer rounded p-1 text-et-text-muted hover:text-et-text"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="max-h-72 divide-y divide-et-border overflow-y-auto">
+                {searchResults.length === 0 ? (
+                  <p className="px-4 py-6 text-center text-[13px] text-et-text-muted">
+                    No matching modules or analyses.
+                  </p>
+                ) : (
+                  searchResults.map((res, idx) => (
+                    <button
+                      key={`${res.type}-${res.label}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        setSearchOpen(false);
+                        setSearchQuery('');
+                        navigate(res.path);
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-et-elevated"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-medium text-et-text">
+                          {res.label}
+                        </p>
+                        <p className="truncate font-mono text-[10.5px] text-et-text-muted">
+                          {res.meta}
+                        </p>
+                      </div>
+                      <Badge tone={res.type === 'Module' ? 'cyan' : 'neutral'}>
+                        {res.type}
+                      </Badge>
+                    </button>
+                  ))
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Help & Support Modal */}
+      <AnimatePresence>
+        {helpOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+            onClick={() => setHelpOpen(false)}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Help and Support"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              onClick={(e) => e.stopPropagation()}
+              className="popover-shadow w-full max-w-md rounded-lg border border-et-border bg-et-surface p-5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-et-cyan" />
+                  <h2 className="text-[15px] font-semibold text-et-text">
+                    EchoTrace Support & Emergency
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHelpOpen(false)}
+                  className="cursor-pointer rounded p-1 text-et-text-muted hover:text-et-text"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="mt-3 text-[13px] leading-relaxed text-et-text-secondary">
+                Use the small <span className="font-mono text-et-cyan">(i)</span> buttons across
+                cards to inspect how each EchoTrace signal works. This is a frontend demo using
+                synthetic data.
+              </p>
+              <div className="mt-4 rounded-md border border-et-border bg-et-bg p-3">
+                <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
+                  Indian Cyber Crime Helpline
+                </p>
+                <p className="mt-1 font-mono text-[20px] font-semibold text-et-cyan tabular">
+                  {BRAND.helpline}
+                </p>
+                <p className="mt-1 text-[11.5px] text-et-text-secondary">
+                  Call immediately for suspected financial fraud.
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+

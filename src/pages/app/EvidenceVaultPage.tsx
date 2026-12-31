@@ -1,42 +1,91 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpDown,
   Download,
   FileAudio,
-  Info,
   Search,
   ShieldCheck,
+  Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
+import { BackendStatusBanner } from '@/components/ui/BackendStatusBanner';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { InfoTip } from '@/components/ui/InfoTip';
+import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
 import { ROUTES } from '@/constants';
 import { INITIAL_EVIDENCE_ITEMS } from '@/data/mockPhase3';
 import { useToast } from '@/hooks/useToast';
-import type { EvidenceItem, IntegrityStatus } from '@/types/phase3';
+import { riskApi } from '@/lib/api';
+import type { ApiEvidenceItem } from '@/types/riskIntel';
 
 type SortField = 'date' | 'size';
+type IntegrityStatus = 'Verified' | 'Warning' | 'Flagged';
+
+function fallbackEvidence(): ApiEvidenceItem[] {
+  return INITIAL_EVIDENCE_ITEMS.map((item) => ({
+    ...item,
+    sha256: item.sha256Mock.replace(/·/g, ''),
+    hasFile: false,
+  }));
+}
 
 export function EvidenceVaultPage() {
   const { pushToast } = useToast();
+  const [records, setRecords] = useState<ApiEvidenceItem[]>([]);
+  const [online, setOnline] = useState(true);
+  const [storageMode, setStorageMode] = useState('local_persistent');
+  const [apiError, setApiError] = useState<string | null>(null);
+
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | IntegrityStatus>('All');
   const [sortBy, setSortBy] = useState<SortField>('date');
   const [sortDesc, setSortDesc] = useState(true);
   const [page, setPage] = useState(1);
-  const pageSize = 4;
-  const [activeItem, setActiveItem] = useState<EvidenceItem | null>(null);
+  const pageSize = 5;
+  const [activeItem, setActiveItem] = useState<ApiEvidenceItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ApiEvidenceItem | null>(null);
+
+  // Upload modal state
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [upFile, setUpFile] = useState<File | null>(null);
+  const [upTitle, setUpTitle] = useState('');
+  const [upIncidentId, setUpIncidentId] = useState('INC-2026-309');
+  const [upChannel, setUpChannel] = useState('Direct File Upload');
+  const [upStatus, setUpStatus] = useState<IntegrityStatus>('Flagged');
+  const [upNotes, setUpNotes] = useState('');
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const loadEvidence = useCallback(async () => {
+    try {
+      const [health, res] = await Promise.all([riskApi.health(), riskApi.listEvidence()]);
+      setStorageMode(health.storageMode);
+      setRecords(res.items);
+      setOnline(true);
+      setApiError(null);
+    } catch (err) {
+      setOnline(false);
+      setApiError(err instanceof Error ? err.message : 'Backend unavailable');
+      setRecords((prev) => (prev.length ? prev : fallbackEvidence()));
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadEvidence();
+  }, [loadEvidence]);
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const filtered = INITIAL_EVIDENCE_ITEMS.filter((item) => {
+    const filtered = records.filter((item) => {
       const matchesStatus = statusFilter === 'All' || item.integrityStatus === statusFilter;
       const matchesQuery =
         !q ||
@@ -49,12 +98,10 @@ export function EvidenceVaultPage() {
 
     return [...filtered].sort((a, b) => {
       const diff =
-        sortBy === 'date'
-          ? a.uploadedSortKey - b.uploadedSortKey
-          : a.sizeMB - b.sizeMB;
+        sortBy === 'date' ? a.uploadedSortKey - b.uploadedSortKey : a.sizeMB - b.sizeMB;
       return sortDesc ? -diff : diff;
     });
-  }, [query, statusFilter, sortBy, sortDesc]);
+  }, [records, query, statusFilter, sortBy, sortDesc]);
 
   const pagedItems = useMemo(() => {
     const start = (page - 1) * pageSize;
@@ -70,27 +117,100 @@ export function EvidenceVaultPage() {
     }
   };
 
-  const handleMockDownload = (item: EvidenceItem) => {
+  const handleDownload = (item: ApiEvidenceItem) => {
+    if (!online) {
+      pushToast({
+        variant: 'warning',
+        title: 'API offline',
+        description: 'Start FastAPI backend to download SHA-256 sealed artifacts.',
+      });
+      return;
+    }
+    const url = riskApi.evidenceDownloadUrl(item.id);
+    window.open(url, '_blank', 'noopener,noreferrer');
     pushToast({
-      variant: 'info',
-      title: 'Mock download prepared',
-      description: `${item.fileName} (${item.id}) — demonstration metadata only.`,
+      variant: 'success',
+      title: 'Export initiated',
+      description: `${item.fileName} (${item.id})`,
     });
   };
 
-  return (
-    <AppLayout title="Evidence Vault" breadcrumb="Preserved Recordings">
-      <div className="space-y-5">
-        <div className="flex items-start gap-2.5 rounded-md border border-et-border bg-et-surface px-4 py-2.5 text-[12px] text-et-text-secondary">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-et-cyan" aria-hidden="true" />
-          <p>
-            Organizes call recordings with reference IDs, metadata snapshots, and integrity
-            indicators for incident review. Click any row to open the details drawer. All hashes
-            and downloads are simulated client-side.
-          </p>
-        </div>
+  const handleUploadSubmit = async () => {
+    if (!upFile) {
+      pushToast({
+        variant: 'warning',
+        title: 'Select a file first',
+        description: 'Choose an audio recording, screenshot, PDF, or transcript file.',
+      });
+      return;
+    }
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', upFile);
+      formData.append('title', upTitle.trim() || upFile.name);
+      formData.append('relatedIncidentId', upIncidentId.trim() || 'UNASSIGNED');
+      formData.append('sourceChannel', upChannel.trim() || 'Direct File Upload');
+      formData.append('integrityStatus', upStatus);
+      formData.append('notes', upNotes.trim());
 
-        {/* Search & Filter Toolbar */}
+      const created = await riskApi.uploadEvidence(formData);
+      setRecords((prev) => [created, ...prev]);
+      setUploadOpen(false);
+      setUpFile(null);
+      setUpTitle('');
+      setUpNotes('');
+      if (fileRef.current) fileRef.current.value = '';
+      pushToast({
+        variant: 'success',
+        title: 'Evidence sealed & stored',
+        description: `${created.id} · SHA-256: ${created.sha256.slice(0, 12)}…`,
+      });
+    } catch (err) {
+      pushToast({
+        variant: 'critical',
+        title: 'Upload failed',
+        description: err instanceof Error ? err.message : 'Unable to upload file.',
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await riskApi.deleteEvidence(deleteTarget.id);
+      setRecords((prev) => prev.filter((i) => i.id !== deleteTarget.id));
+      if (activeItem?.id === deleteTarget.id) setActiveItem(null);
+      pushToast({
+        variant: 'info',
+        title: 'Evidence removed',
+        description: `${deleteTarget.id} deleted from repository.`,
+      });
+    } catch (err) {
+      pushToast({
+        variant: 'critical',
+        title: 'Delete failed',
+        description: err instanceof Error ? err.message : 'Backend error.',
+      });
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
+
+  return (
+    <AppLayout title="Evidence Vault" breadcrumb="Preserved Recordings & Digests">
+      <div className="space-y-5">
+        <BackendStatusBanner
+          online={online}
+          storageMode={storageMode}
+          error={apiError}
+          onRetry={() => void loadEvidence()}
+          engineNote="Real SHA-256 Hashing & File Vault"
+        />
+
+        {/* Search, Filter & Upload Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full max-w-sm">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-et-text-muted" />
@@ -124,6 +244,15 @@ export function EvidenceVaultPage() {
                 {status}
               </button>
             ))}
+
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setUploadOpen(true)}
+              leftIcon={<Upload className="h-3.5 w-3.5" />}
+            >
+              Upload Evidence
+            </Button>
           </div>
         </div>
 
@@ -133,8 +262,8 @@ export function EvidenceVaultPage() {
             <div className="flex items-center gap-1.5">
               <h2 className="text-[13.5px] font-semibold text-et-text">Archived Evidence Items</h2>
               <InfoTip
-                title="Integrity Status"
-                text="Verified means clean metadata baseline. Warning marks compression or timestamp mismatches. Flagged indicates synthetic markers or tampering concerns."
+                title="Integrity Status & SHA-256"
+                text="Every uploaded file is hashed with SHA-256 on the FastAPI backend and stored inside the vault with path-traversal protection."
                 align="left"
               />
             </div>
@@ -178,7 +307,7 @@ export function EvidenceVaultPage() {
                     <td colSpan={7}>
                       <EmptyState
                         title="No matching evidence items"
-                        description="Try adjusting your search query or switching the integrity filter back to All."
+                        description="Adjust filters or upload a new audio/transcript artifact."
                         action={
                           <Button
                             variant="outline"
@@ -209,6 +338,7 @@ export function EvidenceVaultPage() {
                             <p className="font-medium text-et-text">{item.title}</p>
                             <p className="font-mono text-[10.5px] text-et-text-muted tabular">
                               {item.id} · {item.fileName}
+                              {item.hasFile ? ' · binary' : ''}
                             </p>
                           </div>
                         </div>
@@ -217,7 +347,7 @@ export function EvidenceVaultPage() {
                         {item.format} · {item.duration} · {item.sampleRate}
                       </td>
                       <td className="px-3 py-3 font-mono text-[11px] text-et-text tabular">
-                        {item.sizeMB.toFixed(1)} MB
+                        {item.sizeMB.toFixed(2)} MB
                       </td>
                       <td className="px-3 py-3">
                         <Badge
@@ -245,7 +375,7 @@ export function EvidenceVaultPage() {
                           size="sm"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleMockDownload(item);
+                            handleDownload(item);
                           }}
                           leftIcon={<Download className="h-3.5 w-3.5" />}
                         >
@@ -266,6 +396,125 @@ export function EvidenceVaultPage() {
           />
         </Card>
       </div>
+
+      {/* Upload Modal */}
+      <AnimatePresence>
+        {uploadOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+            onClick={() => setUploadOpen(false)}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Upload evidence file"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              onClick={(e) => e.stopPropagation()}
+              className="popover-shadow w-full max-w-lg rounded-lg border border-et-border bg-et-surface p-5"
+            >
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="text-[15px] font-semibold text-et-text">
+                    Upload &amp; Seal Evidence Artifact
+                  </h3>
+                  <p className="font-mono text-[10.5px] text-et-text-muted">
+                    Backend computes genuine SHA-256 digest (max 25 MB)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setUploadOpen(false)}
+                  className="cursor-pointer rounded p-1 text-et-text-muted hover:text-et-text"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-medium text-et-text-secondary">
+                    Evidence file (audio, screenshot, PDF, TXT)
+                  </label>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] ?? null;
+                      setUpFile(f);
+                      if (f && !upTitle) setUpTitle(f.name);
+                    }}
+                    className="block w-full rounded-md border border-et-border bg-et-secondary px-3 py-2 text-[12.5px] text-et-text file:mr-3 file:rounded file:border-0 file:bg-et-elevated file:px-2.5 file:py-1 file:text-[12px] file:text-et-cyan"
+                  />
+                </div>
+                <Input
+                  label="Evidence title"
+                  value={upTitle}
+                  onChange={(e) => setUpTitle(e.target.value)}
+                  placeholder="e.g., Digital arrest WhatsApp audio"
+                />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Input
+                    label="Linked incident ID"
+                    value={upIncidentId}
+                    onChange={(e) => setUpIncidentId(e.target.value)}
+                  />
+                  <div>
+                    <label className="mb-1.5 block text-[12px] font-medium text-et-text-secondary">
+                      Integrity classification
+                    </label>
+                    <select
+                      value={upStatus}
+                      onChange={(e) => setUpStatus(e.target.value as IntegrityStatus)}
+                      className="h-10 w-full rounded-md border border-et-border bg-et-secondary px-3 text-[13px] text-et-text focus:border-et-cyan focus:outline-none"
+                    >
+                      <option value="Flagged">Flagged</option>
+                      <option value="Warning">Warning</option>
+                      <option value="Verified">Verified</option>
+                    </select>
+                  </div>
+                </div>
+                <Input
+                  label="Source channel"
+                  value={upChannel}
+                  onChange={(e) => setUpChannel(e.target.value)}
+                />
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-medium text-et-text-secondary">
+                    Preservation notes
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={upNotes}
+                    onChange={(e) => setUpNotes(e.target.value)}
+                    placeholder="Record how this artifact was obtained..."
+                    className="w-full rounded-md border border-et-border bg-et-secondary p-2.5 text-[12.5px] text-et-text placeholder:text-et-text-muted focus:border-et-cyan focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-5 flex justify-end gap-2 border-t border-et-border pt-3.5">
+                <Button variant="secondary" size="sm" onClick={() => setUploadOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void handleUploadSubmit()}
+                  isLoading={uploading}
+                  leftIcon={<Upload className="h-3.5 w-3.5" />}
+                >
+                  Seal &amp; Upload
+                </Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Details Slide-Over Drawer */}
       <AnimatePresence>
@@ -290,9 +539,7 @@ export function EvidenceVaultPage() {
             >
               <div className="flex items-start justify-between gap-3 border-b border-et-border bg-et-surface px-5 py-4">
                 <div>
-                  <p className="font-mono text-[10.5px] text-et-cyan uppercase">
-                    {activeItem.id}
-                  </p>
+                  <p className="font-mono text-[10.5px] text-et-cyan uppercase">{activeItem.id}</p>
                   <h3 className="mt-0.5 text-[15px] font-semibold text-et-text">
                     {activeItem.title}
                   </h3>
@@ -350,10 +597,10 @@ export function EvidenceVaultPage() {
 
                 <div className="rounded-md border border-et-border bg-et-bg p-3">
                   <p className="font-mono text-[9.5px] tracking-[0.05em] text-et-text-muted uppercase">
-                    SHA-256 Digest (Mock Reference)
+                    SHA-256 Digest (Backend Sealed)
                   </p>
                   <p className="mt-1.5 break-all font-mono text-[11px] leading-relaxed text-et-text-secondary tabular">
-                    {activeItem.sha256Mock}
+                    {activeItem.sha256}
                   </p>
                 </div>
 
@@ -365,28 +612,61 @@ export function EvidenceVaultPage() {
                     {activeItem.notes}
                   </p>
                 </div>
+
+                {activeItem.transcriptExcerpt && (
+                  <div className="rounded-md border border-et-border bg-et-bg p-3.5">
+                    <p className="font-mono text-[9.5px] tracking-[0.05em] text-et-text-muted uppercase">
+                      Transcript Excerpt
+                    </p>
+                    <p className="mt-1.5 text-[12px] leading-relaxed text-et-text-secondary">
+                      {activeItem.transcriptExcerpt}
+                    </p>
+                  </div>
+                )}
               </div>
 
-              <div className="flex items-center justify-between gap-2.5 border-t border-et-border bg-et-surface px-5 py-3.5">
-                <Link to={ROUTES.incidentReports}>
-                  <Button variant="secondary" size="sm">
-                    View Incidents
+              <div className="flex items-center justify-between gap-2 border-t border-et-border bg-et-surface px-5 py-3.5">
+                <div className="flex gap-2">
+                  <Link to={ROUTES.incidentReports}>
+                    <Button variant="secondary" size="sm">
+                      Incidents
+                    </Button>
+                  </Link>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => setDeleteTarget(activeItem)}
+                    leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                  >
+                    Delete
                   </Button>
-                </Link>
+                </div>
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => handleMockDownload(activeItem)}
+                  onClick={() => handleDownload(activeItem)}
                   leftIcon={<Download className="h-3.5 w-3.5" />}
                 >
-                  Download (Mock)
+                  Download
                 </Button>
               </div>
             </motion.aside>
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete evidence artifact?"
+        description={
+          deleteTarget
+            ? `Permanently removes ${deleteTarget.id} (${deleteTarget.fileName}) from the Evidence Vault.`
+            : ''
+        }
+        confirmLabel="Delete"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void handleDelete()}
+      />
     </AppLayout>
   );
 }
-

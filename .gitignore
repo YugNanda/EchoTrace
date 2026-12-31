@@ -28,3 +28,12 @@ Thumbs.db
 
 .vercel
 .env*
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+backend/app/data/
+backend/storage/evidence_vault/
+

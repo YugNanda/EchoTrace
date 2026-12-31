@@ -32,7 +32,7 @@ export const LANDING_NAV_ITEMS = [
 export const APP_NAV_ITEMS = [
   { id: 'overview', label: 'Overview', path: ROUTES.overview, icon: 'LayoutDashboard' },
   { id: 'voice-analysis', label: 'Voice Analysis', path: ROUTES.voiceAnalysis, icon: 'AudioWaveform' },
-  { id: 'live-protection', label: 'Live Protection', path: ROUTES.liveProtection, icon: 'Radio' },
+  { id: 'live-protection', label: 'Conversation Risk', path: ROUTES.liveProtection, icon: 'Radio' },
   {
     id: 'identity-verification',
     label: 'Identity Verification',

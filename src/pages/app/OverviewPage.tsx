@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Area,
@@ -20,6 +21,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
+import { BackendStatusBanner } from '@/components/ui/BackendStatusBanner';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -34,6 +36,8 @@ import {
 } from '@/data/mockPhase2';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/hooks/useTheme';
+import { riskApi } from '@/lib/api';
+import type { OverviewResponse } from '@/types/riskIntel';
 import { cn } from '@/lib/utils';
 
 const KPI_ICONS = {
@@ -47,6 +51,30 @@ export function OverviewPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { theme } = useTheme();
+
+  const [live, setLive] = useState<OverviewResponse | null>(null);
+  const [online, setOnline] = useState(true);
+  const [apiError, setApiError] = useState<string | null>(null);
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const data = await riskApi.overview();
+      setLive(data);
+      setOnline(true);
+      setApiError(null);
+    } catch (err) {
+      setOnline(false);
+      setApiError(err instanceof Error ? err.message : 'Backend unavailable');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  const kpis = live?.kpis ?? OVERVIEW_KPIS;
+  const threatData = live?.threatDistribution ?? THREAT_DISTRIBUTION_DATA;
+  const alerts = live?.recentAlerts ?? RECENT_ALERTS;
 
   const chartColors =
     theme === 'catppuccin-latte'
@@ -72,13 +100,29 @@ export function OverviewPage() {
         };
 
   return (
-    <AppLayout title="Security Overview" breadcrumb="Dashboard">
+    <AppLayout title="Security Overview" breadcrumb="Risk Intelligence Dashboard">
       <div className="space-y-5">
-        {/* Top KPI Row (4 essential metrics with (i) explanations) */}
-        <section aria-label="Key security metrics" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-          {OVERVIEW_KPIS.map((kpi) => {
+        <BackendStatusBanner
+          online={online}
+          storageMode={live?.storageMode}
+          error={apiError}
+          onRetry={() => void loadOverview()}
+          engineNote={
+            live
+              ? `${live.graphStats.engine} · ${live.graphStats.fraudRingsDetected} active fraud ring(s)`
+              : undefined
+          }
+        />
+
+        {/* Top KPI Row */}
+        <section
+          aria-label="Key security metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          {kpis.map((kpi) => {
             const Icon = KPI_ICONS[kpi.id];
-            const isPositive = kpi.id === 'threats-detected' ? kpi.trend === 'down' : kpi.trend === 'up';
+            const isPositive =
+              kpi.id === 'threats-detected' ? kpi.trend === 'down' : kpi.trend === 'up';
             return (
               <Card key={kpi.id} className="flex flex-col justify-between p-4">
                 <div className="flex items-start justify-between gap-2">
@@ -98,7 +142,7 @@ export function OverviewPage() {
                   <span
                     className={cn(
                       'inline-flex items-center gap-1 font-mono text-[11px] font-medium tabular',
-                      isPositive ? 'text-et-success' : 'text-et-warning'
+                      isPositive || live ? 'text-et-success' : 'text-et-warning'
                     )}
                   >
                     {kpi.trend === 'up' ? (
@@ -115,7 +159,7 @@ export function OverviewPage() {
           })}
         </section>
 
-        {/* Primary Analytics Row (only 2 core charts, cleanly proportioned) */}
+        {/* Primary Analytics Row */}
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <Card className="lg:col-span-7">
             <CardHeader className="px-4 py-3">
@@ -125,7 +169,7 @@ export function OverviewPage() {
                 </h2>
                 <InfoTip
                   title="Risk Activity Timeline"
-                  text="Tracks daily evaluated audio sessions alongside flagged anomalies over the last 14 days so you can spot sudden impersonation spikes."
+                  text="Tracks daily evaluated audio sessions alongside flagged anomalies so teams can spot impersonation surges."
                   align="left"
                 />
               </div>
@@ -133,7 +177,10 @@ export function OverviewPage() {
             </CardHeader>
             <CardBody className="h-[250px] p-4">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={RISK_TIMELINE_DATA} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                <AreaChart
+                  data={RISK_TIMELINE_DATA}
+                  margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+                >
                   <defs>
                     <linearGradient id="etAnalysesFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor={chartColors.cyan} stopOpacity={0.22} />
@@ -187,27 +234,28 @@ export function OverviewPage() {
           <Card className="lg:col-span-5">
             <CardHeader className="px-4 py-3">
               <div className="flex items-center gap-1.5">
-                <h2 className="text-[13.5px] font-semibold text-et-text">
-                  Threat Distribution
-                </h2>
+                <h2 className="text-[13.5px] font-semibold text-et-text">Threat Distribution</h2>
                 <InfoTip
                   title="Threat Distribution"
-                  text="Groups flagged recordings by suspected fraud category so security teams can prioritize callback and verification controls."
+                  text="Live breakdown of reported incidents by fraud category directly from the FastAPI database."
                   align="left"
                 />
               </div>
-              <span className="font-mono text-[10.5px] text-et-text-muted">47 flagged</span>
+              <span className="font-mono text-[10.5px] text-et-text-muted">
+                {threatData.reduce((s, x) => s + x.count, 0)} incidents
+              </span>
             </CardHeader>
             <CardBody className="h-[250px] p-4">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
-                  data={THREAT_DISTRIBUTION_DATA}
+                  data={threatData}
                   layout="vertical"
                   margin={{ top: 4, right: 16, left: 4, bottom: 0 }}
                 >
                   <CartesianGrid stroke={chartColors.grid} strokeDasharray="3 3" horizontal={false} />
                   <XAxis
                     type="number"
+                    allowDecimals={false}
                     stroke={chartColors.axis}
                     fontSize={11}
                     tickLine={false}
@@ -216,7 +264,7 @@ export function OverviewPage() {
                   <YAxis
                     type="category"
                     dataKey="category"
-                    width={110}
+                    width={116}
                     stroke={chartColors.axis}
                     fontSize={11}
                     tickLine={false}
@@ -232,7 +280,7 @@ export function OverviewPage() {
                     }}
                   />
                   <Bar dataKey="count" name="Cases" radius={[0, 4, 4, 0]} barSize={20}>
-                    {THREAT_DISTRIBUTION_DATA.map((entry) => (
+                    {threatData.map((entry) => (
                       <Cell
                         key={entry.category}
                         fill={
@@ -251,7 +299,7 @@ export function OverviewPage() {
           </Card>
         </section>
 
-        {/* Bottom Operational Row: Recent Analyses + Alerts */}
+        {/* Bottom Operational Row */}
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <Card className="lg:col-span-8">
             <CardHeader className="px-4 py-3">
@@ -261,15 +309,26 @@ export function OverviewPage() {
                 </h2>
                 <InfoTip
                   title="Recent Voice Analyses"
-                  text="Latest mock recordings evaluated for synthetic markers. Click any entry to open it inside the Voice Analysis workspace."
+                  text="Open Voice Analysis to inspect acoustic profiles, or jump into Conversation Risk Engine for live NLP scoring."
                   align="left"
                 />
               </div>
-              <Link to={ROUTES.voiceAnalysis}>
-                <Button variant="ghost" size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
-                  Open Workspace
-                </Button>
-              </Link>
+              <div className="flex gap-2">
+                <Link to={ROUTES.liveProtection}>
+                  <Button variant="outline" size="sm">
+                    NLP Engine
+                  </Button>
+                </Link>
+                <Link to={ROUTES.cyberCell}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                  >
+                    Cyber Cell
+                  </Button>
+                </Link>
+              </div>
             </CardHeader>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[540px] text-left text-[12.5px]">
@@ -285,7 +344,9 @@ export function OverviewPage() {
                   {RECENT_VOICE_ANALYSES.map((rec) => (
                     <tr
                       key={rec.id}
-                      onClick={() => navigate(ROUTES.voiceAnalysis, { state: { selectedId: rec.id } })}
+                      onClick={() =>
+                        navigate(ROUTES.voiceAnalysis, { state: { selectedId: rec.id } })
+                      }
                       className="cursor-pointer transition-colors hover:bg-et-elevated/70"
                     >
                       <td className="px-4 py-3">
@@ -328,12 +389,12 @@ export function OverviewPage() {
                   <h2 className="text-[13.5px] font-semibold text-et-text">Security Alerts</h2>
                   <InfoTip
                     title="Security Alerts"
-                    text="Priority notifications raised when high synthetic probability, missing callbacks, or verification changes occur."
+                    text="Live operational alerts pulled from the latest reported incidents in the Risk Intelligence backend."
                   />
                 </div>
               </CardHeader>
               <div className="divide-y divide-et-border">
-                {RECENT_ALERTS.map((alert) => (
+                {alerts.map((alert) => (
                   <div key={alert.id} className="px-4 py-3">
                     <div className="flex items-center justify-between gap-2">
                       <span
@@ -361,7 +422,6 @@ export function OverviewPage() {
               </div>
             </div>
 
-            {/* Compact Account Status Strip */}
             <div className="flex items-center justify-between border-t border-et-border bg-et-secondary px-4 py-2.5 text-[11.5px]">
               <span className="inline-flex items-center gap-1.5 text-et-text-secondary">
                 <ShieldCheck className="h-3.5 w-3.5 text-et-success" aria-hidden="true" />
@@ -373,13 +433,7 @@ export function OverviewPage() {
             </div>
           </Card>
         </section>
-
-        <p className="text-[11px] text-et-text-muted">
-          Demonstration environment using synthetic mock metrics. Probabilistic detection indicators
-          do not independently establish fraud.
-        </p>
       </div>
     </AppLayout>
   );
 }
-

@@ -1,61 +1,96 @@
-# EchoTrace
+# EchoTrace Risk Intelligence Platform
 
-Enterprise voice fraud intelligence and prevention platform — **frontend prototype** built with React, TypeScript, Tailwind CSS v4, React Router, Recharts, Anime.js, and Framer Motion.
+Full-stack **Voice Fraud & Risk Intelligence Dashboard** combining a React + TypeScript frontend with a **Python FastAPI + NLP + NetworkX + MongoDB** backend.
 
-> **Disclaimer:** This repository contains a **frontend-only demonstration** using synthetic mock data. It does not implement backend services, live microphone streaming, AI voice inference, real authentication, database storage, or government portal submission.
+## Core Deliverables Implemented
 
-## Features Implemented
+1. **Suspicious Conversation Risk Engine (NLP)** — `/app/live-protection` & `POST /api/conversation/analyze`
+   - Detects English and **Hinglish / Roman Hindi** manipulation patterns across 8 categories: urgent money requests, threats/digital arrest/authority coercion, emotional manipulation, secrecy/isolation, OTP/PIN/remote-access theft, identity impersonation, and mule-account excuses.
+   - Returns exact character offsets for **inline color-coded transcript highlighting**, extracted entities (`₹` amounts, UPI IDs, phone numbers, bank accounts, IFSC codes, URLs), composite risk score (`0–100`), and one-click forwarding to Pre-Payment Check or Evidence Vault.
+2. **Pre-Payment Transaction Risk Assessment** — `/app/risk-assessment` & `POST /api/risk/assess`
+   - Scores transactions (`0–100`) with decision output (`ALLOW` / `WARN` / `HOLD` / `BLOCK`), factor breakdown, and live **Cyber Cell Watchlist** cross-checks for Payee UPI ID, Phone, and Bank Account.
+   - Callback verification adjusts risk only when no confirmed watchlist hit is present.
+3. **Evidence Vault & Incident Report Generation** — `/app/evidence-vault`, `/app/incident-reports`
+   - Direct file uploads sealed with genuine **SHA-256 digests** (`POST /api/evidence/upload`) and path-traversal protection.
+   - Guided 3-step incident dossier wizard that extracts MO tags via NLP, updates the watchlist, links correlated incidents via NetworkX, and exports downloadable **HTML/PDF** (XSS-escaped) and **JSON** (SHA-256 integrity-sealed) incident dossiers.
+4. **Cyber Cell Operations Dashboard (NetworkX)** — `/app/cyber-cell`
+   - Builds a real **NetworkX** graph connecting reported cases through shared phone numbers, mule UPI IDs, bank accounts, evidence artifacts, and modus-operandi tags.
+   - Detects **fraud rings** (connected components), ranks **hub indicators** (degree & betweenness centrality), computes pairwise similarity (`Jaccard + Cosine` n-gram script overlap + shared indicators + temporal proximity), and manages the live watchlist.
 
-### Phase 1 — Brand Experience & Authentication
-- **Landing Page (`/`)**: Hero with moving acoustic pulse canvas oscilloscope, platform architecture, threat coverage, verification pipeline, and security posture sections.
-- **Theme System**: Defaults to **Obsidian Dark** with plain borderless toggle to an eye-soothing **Catppuccin Latte** light theme (persisted in `localStorage`).
-- **Authentication (`/login`, `/signup`)**: Split-layout forms, validation, password strength meter, inline hex-scramble sign-in transition straight into the dashboard, and an **embedded inline 6-digit Forgot Password recovery flow** (with copyable demo code).
-- **Profile & Security Settings (`/account/profile`)**: Reusable profile card, dropdown menu, editable local session info, simulated 2FA toggle, session management with confirmation dialogs, and security audit log.
+## Tech Stack
 
-### Phase 2 — Core Security Workspace
-- **App Shell**: Collapsible desktop sidebar, mobile drawer, breadcrumbs, global search (`Ctrl+K` / `⌘K`), notifications dropdown, theme toggle, help/1930 modal, and profile menu.
-- **Overview Dashboard (`/app/overview`)**: Essential KPIs, Recharts Risk Activity Timeline and Threat Distribution charts, Recent Voice Analyses table, Security Alerts, and `(i)` InfoTip explanations.
-- **Voice Analysis (`/app/voice-analysis`)**: Drag-and-drop mock upload, sample recording library, moving pulse playback scrubber, simulated 4-stage analysis progress, probabilistic classification, and anomalies summary.
-- **Live Protection (`/app/live-protection`)**: Simulated call monitoring toggle, timer, moving pulse canvas, persuasion/risk meters, and flagged phrase feed.
-- **Identity Verification (`/app/identity-verification`)**: Searchable trusted contacts directory, add contact modal, 3-step out-of-band verification workflow, and verification history.
-- **Risk Assessment (`/app/risk-assessment`)**: Real-time client-side pre-payment risk scoring calculator with warning signals and recommended verification steps.
+- **Backend**: Python 3.12, FastAPI, Pydantic v2, NetworkX, PyMongo (`mongodb` when `MONGODB_URI` is set, with zero-setup atomic JSON persistence fallback)
+- **Frontend**: React 19, TypeScript, Vite 6, Tailwind CSS v4, Recharts, Framer Motion, Lucide Icons
 
-### Phase 3 — Evidence, Incidents, Cyber Cell Ops & Support
-- **Evidence Vault (`/app/evidence-vault`)**: Search, integrity filtering, sorting, pagination, mock export, empty state, and slide-over details drawer.
-- **Incident Reports (`/app/incident-reports`)**: Status-tabbed register, pagination, details drawer, removal confirmation, and guided 3-step reporting wizard.
-- **Cyber Cell Ops (`/app/cyber-cell`)**: Simulated role-based investigation workspace with interactive SVG case relationship diagram, incoming queue, and investigation timeline.
-- **Emergency Support (`/app/emergency-support`)**: Prominent **1930** helpline, `https://cybercrime.gov.in` link, interactive preparation checklist, and evidence preservation guidance.
+## Quick Start
 
-## Getting Started
+### One-command launch (Windows PowerShell)
+```powershell
+.\start-dev.ps1
+```
 
-```bash
+### Manual launch
+
+**1. Start FastAPI Risk Intelligence Backend (`http://127.0.0.1:8000`)**
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+- Interactive Swagger Docs: `http://127.0.0.1:8000/docs`
+- Health Check: `http://127.0.0.1:8000/api/health`
+
+**Optional MongoDB Configuration**
+```powershell
+$env:MONGODB_URI = "mongodb://localhost:27017"
+$env:MONGODB_DB = "echotrace_risk_intel"
+```
+If `MONGODB_URI` is omitted or unreachable, the API automatically persists data to `backend/app/data/echotrace_store.json` with zero setup errors.
+
+**2. Start React Frontend (`http://localhost:5173`)**
+```powershell
 npm install
 npm run dev
 ```
 
-Build for production:
+## Running Tests & Production Build
 
-```bash
+```powershell
+# Backend automated API, NLP, watchlist, upload, XSS & NetworkX tests
+.\backend\.venv\Scripts\python.exe -m unittest backend\tests\test_api.py -v
+
+# Frontend TypeScript check & production build
 npm run build
 ```
 
-## Project Structure
+## Project Layout
 
 ```
+backend/
+├── app/
+│   ├── config.py             # Environment, thresholds & paths
+│   ├── db.py                 # MongoDB (PyMongo) + persistent JSON repository & seed data
+│   ├── nlp_engine.py         # English + Hinglish NLP pattern, span & entity engine
+│   ├── risk_engine.py        # Pre-payment transaction risk & watchlist scorer
+│   ├── graph_engine.py       # NetworkX correlation, centrality & fraud ring detection
+│   ├── evidence_service.py   # SHA-256 hashing, safe uploads, HTML/JSON dossier generator
+│   ├── schemas.py            # Pydantic v2 API schemas
+│   └── main.py               # FastAPI routes, CORS, global error handling
+├── tests/test_api.py         # End-to-end automated backend test suite
+├── requirements.txt
+└── src/                      # Separate Node.js backend preserved untouched
+
 src/
-├── components/
-│   ├── auth/         # Auth layout, signal visual, password strength meter
-│   ├── brand/        # EchoTrace circular logo mark
-│   ├── landing/      # Landing page sections & moving pulse hero panel
-│   ├── profile/      # Reusable profile card & dropdown
-│   └── ui/           # Button, Input, Badge, Card, InfoTip, PulseWaveform,
-│                     # ConfirmDialog, EmptyState, ErrorBoundary, Pagination, Skeleton
-├── constants/        # Routes & navigation configuration
-├── data/             # Synthetic mock datasets (Phases 1–3)
-├── hooks/            # Auth, Theme (Obsidian Dark default), Toast, ReducedMotion
-├── layouts/          # Persistent AppLayout shell
-├── lib/              # Utility helpers & password evaluator
-├── pages/            # Public & authenticated workspace pages
-└── types/            # TypeScript interfaces
+├── lib/api.ts                # Typed FastAPI client with timeouts & error handling
+├── types/riskIntel.ts        # Shared TypeScript interfaces for API payloads
+├── components/ui/
+│   └── BackendStatusBanner.tsx
+└── pages/app/
+    ├── OverviewPage.tsx          # Live KPIs & threat distribution
+    ├── LiveProtectionPage.tsx    # Conversation Risk Engine (NLP) + live monitor demo
+    ├── RiskAssessmentPage.tsx    # Pre-payment risk score + watchlist check
+    ├── EvidenceVaultPage.tsx     # SHA-256 upload vault + downloads
+    ├── IncidentReportsPage.tsx   # Guided wizard + HTML/JSON dossier export
+    └── CyberCellPage.tsx         # NetworkX correlation graph, fraud rings & watchlist
 ```
-

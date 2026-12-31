@@ -90,6 +90,7 @@
     color: var(--text-primary);
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    overflow-x: clip;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -98,8 +99,10 @@
   body {
     background-color: var(--bg-main);
     color: var(--text-primary);
-    overflow-x: hidden;
+    overflow-x: clip;
     min-height: 100vh;
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
     transition: background-color 180ms ease, color 180ms ease;
   }
 

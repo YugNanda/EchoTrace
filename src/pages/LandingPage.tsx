@@ -73,7 +73,7 @@ export function LandingPage() {
 
                 <h1
                   data-hero-reveal
-                  className="mt-4 text-[34px] leading-[1.09] font-semibold tracking-[-0.032em] text-et-text sm:text-[42px] lg:text-[46px]"
+                  className="mt-4 text-[30px] leading-[1.1] font-semibold tracking-[-0.032em] text-et-text sm:text-[42px] lg:text-[46px]"
                 >
                   Trust the Voice.
                   <br />

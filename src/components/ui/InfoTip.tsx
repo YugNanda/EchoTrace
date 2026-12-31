@@ -36,13 +36,6 @@ export function InfoTip({ title, text, align = 'right', className }: InfoTipProp
     };
   }, [open]);
 
-  const posClass =
-    align === 'left'
-      ? 'left-0'
-      : align === 'center'
-        ? 'left-1/2 -translate-x-1/2'
-        : 'right-0';
-
   return (
     <div
       ref={rootRef}
@@ -72,8 +65,12 @@ export function InfoTip({ title, text, align = 'right', className }: InfoTipProp
             exit={{ opacity: 0, y: 2, scale: 0.98 }}
             transition={{ duration: 0.14 }}
             className={cn(
-              'popover-shadow absolute top-full z-40 mt-1.5 w-60 rounded-md border border-et-border bg-et-surface p-2.5 text-left',
-              posClass
+              'popover-shadow fixed inset-x-4 bottom-4 z-50 rounded-md border border-et-border bg-et-surface p-3 text-left sm:inset-auto sm:top-full sm:bottom-auto sm:z-40 sm:mt-1.5 sm:w-60 sm:max-w-[calc(100vw-2rem)] sm:p-2.5 sm:absolute',
+              align === 'left'
+                ? 'sm:left-0'
+                : align === 'center'
+                  ? 'sm:left-1/2 sm:-translate-x-1/2'
+                  : 'sm:right-0'
             )}
           >
             {title && (

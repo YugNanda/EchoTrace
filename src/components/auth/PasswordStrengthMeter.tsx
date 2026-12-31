@@ -43,7 +43,7 @@ export function PasswordStrengthMeter({ password }: PasswordStrengthMeterProps) 
       </div>
 
       {/* Compact rule checklist */}
-      <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5">
+      <ul className="mt-3 grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-2">
         {RULE_LABELS.map((rule) => {
           const passed = result.checks[rule.key];
           return (

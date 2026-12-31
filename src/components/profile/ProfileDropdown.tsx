@@ -76,7 +76,7 @@ export function ProfileDropdown({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-lg border border-[#253244] bg-[#121923] shadow-2xl shadow-black/60"
+            className="popover-shadow fixed inset-x-3 top-16 z-50 overflow-hidden rounded-lg border border-et-border bg-et-surface sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-72"
           >
             {/* Account summary */}
             <div className="border-b border-[#253244] bg-[#0D1119] p-3.5">

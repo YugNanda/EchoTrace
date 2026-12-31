@@ -468,16 +468,16 @@ export function LoginPage() {
                   className="mt-4 space-y-4"
                 >
                   <div className="rounded-md border border-et-cyan/40 bg-et-surface p-3.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
                         <p className="font-mono text-[10px] font-medium tracking-[0.08em] text-et-cyan uppercase">
                           Inline Recovery Alert · Demo Code
                         </p>
-                        <p className="mt-1 text-[12px] text-et-text-secondary">
+                        <p className="mt-1 break-words text-[12px] text-et-text-secondary">
                           Code issued for{' '}
                           <span className="font-medium text-et-text">{resetEmail}</span>:
                         </p>
-                        <p className="mt-2 font-mono text-[24px] font-semibold tracking-[0.28em] text-et-text tabular">
+                        <p className="mt-2 font-mono text-[20px] font-semibold tracking-[0.2em] text-et-text tabular sm:text-[24px] sm:tracking-[0.28em]">
                           {generatedCode}
                         </p>
                       </div>

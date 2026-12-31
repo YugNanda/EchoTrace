@@ -50,7 +50,7 @@ export function EmergencySupportPage() {
         {/* Prominent 1930 Helpline & Official Portal */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <Card className="border-et-critical/40 bg-et-surface p-5 lg:col-span-7">
-            <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <Badge tone="critical" dot>
                   Immediate Financial Fraud Response
@@ -58,7 +58,7 @@ export function EmergencySupportPage() {
                 <p className="mt-3 font-mono text-[11px] tracking-[0.08em] text-et-text-muted uppercase">
                   Indian Cyber Crime Helpline
                 </p>
-                <p className="mt-1 font-mono text-[42px] leading-none font-bold tracking-[-0.03em] text-et-text tabular">
+                <p className="mt-1 font-mono text-[34px] leading-none font-bold tracking-[-0.03em] text-et-text tabular sm:text-[42px]">
                   1930
                 </p>
                 <p className="mt-2.5 max-w-md text-[13px] leading-relaxed text-et-text-secondary">
@@ -66,7 +66,7 @@ export function EmergencySupportPage() {
                   deception to improve the chance of freezing stolen funds.
                 </p>
               </div>
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-row gap-2 sm:flex-col">
                 <a href="tel:1930">
                   <Button
                     variant="primary"

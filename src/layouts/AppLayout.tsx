@@ -318,30 +318,30 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
       {/* Main workspace column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-et-border bg-et-secondary/95 px-4 backdrop-blur-sm sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-et-border bg-et-secondary/95 px-3 backdrop-blur-sm sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-et-border bg-et-surface text-et-text lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-et-border bg-et-surface text-et-text lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] text-et-text-muted">
+              <div className="hidden items-center gap-1.5 text-[11px] text-et-text-muted sm:flex">
                 <span>EchoTrace</span>
                 <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">{breadcrumb ?? 'Workspace'}</span>
               </div>
-              <h1 className="truncate text-[14.5px] font-semibold tracking-[-0.01em] text-et-text">
+              <h1 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-et-text sm:text-[14.5px]">
                 {title}
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Global search button */}
             <button
               type="button"
@@ -394,7 +394,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 4, scale: 0.98 }}
                     transition={{ duration: 0.15 }}
-                    className="popover-shadow absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-lg border border-et-border bg-et-surface"
+                    className="popover-shadow fixed inset-x-3 top-16 z-50 overflow-hidden rounded-lg border border-et-border bg-et-surface sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-80"
                   >
                     <div className="flex items-center justify-between border-b border-et-border bg-et-secondary px-3.5 py-2.5">
                       <span className="text-[12.5px] font-semibold text-et-text">
@@ -445,7 +445,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
         </header>
 
         {/* Page Content */}
-        <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 sm:p-6">
+        <main className="mx-auto w-full max-w-[1280px] flex-1 p-3 sm:p-5 lg:p-6">
           {children}
         </main>
       </div>
@@ -457,7 +457,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-4 pt-20 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-3 pt-10 backdrop-blur-xs sm:p-4 sm:pt-20"
             onClick={() => setSearchOpen(false)}
           >
             <motion.div

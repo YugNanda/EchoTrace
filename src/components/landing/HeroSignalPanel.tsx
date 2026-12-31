@@ -119,33 +119,33 @@ export function HeroSignalPanel() {
         </div>
 
         {/* Compact metrics */}
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          <div className="rounded-md border border-et-border bg-et-surface px-3 py-2">
-            <p className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
+        <div className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2">
+          <div className="rounded-md border border-et-border bg-et-surface px-2 py-2 sm:px-3">
+            <p className="truncate font-mono text-[9px] tracking-[0.03em] text-et-text-muted uppercase sm:text-[9.5px]">
               Synthetic Prob.
             </p>
             <p
               className={cn(
-                'mt-0.5 font-mono text-[16px] font-semibold tabular',
+                'mt-0.5 font-mono text-[14px] font-semibold tabular sm:text-[16px]',
                 isCritical ? 'text-et-critical' : 'text-et-success'
               )}
             >
               {profile.syntheticProbability.toFixed(1)}%
             </p>
           </div>
-          <div className="rounded-md border border-et-border bg-et-surface px-3 py-2">
-            <p className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
+          <div className="rounded-md border border-et-border bg-et-surface px-2 py-2 sm:px-3">
+            <p className="truncate font-mono text-[9px] tracking-[0.03em] text-et-text-muted uppercase sm:text-[9.5px]">
               Confidence
             </p>
-            <p className="mt-0.5 font-mono text-[16px] font-semibold text-et-text tabular">
+            <p className="mt-0.5 font-mono text-[14px] font-semibold text-et-text tabular sm:text-[16px]">
               {profile.confidence.toFixed(1)}%
             </p>
           </div>
-          <div className="rounded-md border border-et-border bg-et-surface px-3 py-2">
-            <p className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
+          <div className="rounded-md border border-et-border bg-et-surface px-2 py-2 sm:px-3">
+            <p className="truncate font-mono text-[9px] tracking-[0.03em] text-et-text-muted uppercase sm:text-[9.5px]">
               Eval Window
             </p>
-            <p className="mt-0.5 font-mono text-[16px] font-semibold text-et-cyan tabular">
+            <p className="mt-0.5 font-mono text-[14px] font-semibold text-et-cyan tabular sm:text-[16px]">
               {profile.latencyMs}ms
             </p>
           </div>
@@ -176,7 +176,7 @@ export function HeroSignalPanel() {
         </div>
 
         {/* Verification stages */}
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
+        <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {PIPELINE_STAGES.map((stage) => (
             <div
               key={stage.code}

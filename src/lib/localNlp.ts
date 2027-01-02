@@ -49,6 +49,7 @@ const LOCAL_RULES: LocalRule[] = [
       'crypto', 'usdt', 'rupee', 'rupees', 'ruppe', 'ruppes', 'rupiya', 'get rid of',
       'settle the matter', 'settle this matter', 'close this case',
       'clear your name', 'drop the case', 'pay fine', 'pay penalty', 'bribe',
+      'deposit', 'my upi', 'upi id', 'on my upi', 'free you from', 'free u from',
       'पैसे भेजो', 'भेज दो', 'भेजो', 'ट्रांसफर', 'यूपीआई', 'रुपये', 'रुपए',
       // Bengali
       'টাকা পাঠাও', 'পাঠিয়ে দাও', 'টাকা', 'ট্রান্সফার', 'ইউপিআই', 'রুপি',
@@ -73,6 +74,9 @@ const LOCAL_RULES: LocalRule[] = [
       'confiscated', 'warrant issued', 'legal action', 'penalty', 'jail', 'prison',
       'court order', 'audit escalation', 'falls on you', 'freeze your account',
       'rbi compliance', 'income tax', 'raid',
+      'illegal', 'illegal foreign', 'foreign money', 'black money', 'hawala',
+      'money managment', 'money management', 'linked with', 'linked wth', 'found in illegal',
+      'suspicious activity', 'investigation', 'free u from this', 'free you from this',
       'पार्सल', 'एयरपोर्ट', 'पकड़ा', 'ड्रग्स', 'ड्रग', 'सीबीआई', 'साइबर सेल', 'पुलिस', 'गिरफ्तार',
       // Bengali
       'পার্সেল', 'বিমানবন্দর', 'মাদক', 'পুলিশ', 'সিবিআই', 'গ্রেপ্তার', 'সাইবার সেল', 'ধরা পড়েছে',
@@ -109,7 +113,9 @@ const LOCAL_RULES: LocalRule[] = [
     weight: 22,
     description: 'Discourages consulting family, finance, or hanging up.',
     phrases: [
-      "don't tell anyone", 'do not tell', 'keep this confidential', 'keep it secret',
+      "don't tell anyone", 'dont tell anyone', 'dont tell', 'do not tell',
+      'keep this confidential', 'keep it secret', 'private conversation',
+      'private call', 'private matter', 'keep this private',
       'nobody should know', 'do not loop in', "don't hang up", 'do not disconnect',
       'stay on the line', 'stay on video call', "don't tell finance", 'between us',
       'kisi ko mat batana', 'phone mat kaatna', 'chupchap', 'confidential',
@@ -186,12 +192,18 @@ export function analyzeLocalTranscript(payload: {
 
   const amounts =
     text.match(
-      /(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?|\b[\d,]+(?:\.\d+)?\s?(?:rupees?|ruppes?|rupiya|lakh|lac|crore|thousand|रुपये|रुपए|টাকা|রুপি|রুপী|ரூபாய்|ਰੁਪਏ)|\b(?:send|pay|transfer)\s+(?:₹|rs\.?|inr)?\s?[\d,]{3,}\b/gi
+      /(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?|\b[\d,]+(?:\.\d+)?\s?(?:rupees?|ruppes?|rupiya|lakh|lac|crore|thousand|रुपये|रुपए|টাকা|রুপি|রুপী|ரூபாய்|ਰੁਪਏ)|\b(?:send|pay|transfer|deposit|remit|wire|give)\s+(?:₹|rs\.?|inr|amount\s+of\s+)?\s?[\d,]{3,}\b/gi
     ) ?? [];
 
   const codes = new Set(detectedPatterns.map((p) => p.code));
   if (codes.has('THREATS_AND_COERCION') && codes.has('MONEY_TRANSFER_REQUEST')) {
     totalWeight += 24;
+  }
+  if (codes.has('SECRECY_ISOLATION') && codes.has('MONEY_TRANSFER_REQUEST')) {
+    totalWeight += 18;
+  }
+  if (codes.has('THREATS_AND_COERCION') && codes.has('SECRECY_ISOLATION')) {
+    totalWeight += 16;
   }
   if (codes.has('THREATS_AND_COERCION') && amounts.length > 0) {
     totalWeight += 12;
@@ -256,6 +268,24 @@ export function analyzeLocalTranscript(payload: {
               'If funds were sent, dial 1930 immediately and report on cybercrime.gov.in.',
             ]
           : ['Confirm caller identity before sharing sensitive details or sending payments.'],
+      semanticAnalysis: {
+        engine: 'heuristic-sentence-nlp',
+        legitimacy:
+          riskScore >= 65 ? 'FRAUDULENT' : riskScore >= 30 ? 'SUSPICIOUS' : 'LEGITIMATE',
+        semanticScore: riskScore,
+        intent:
+          codes.has('THREATS_AND_COERCION') && codes.has('MONEY_TRANSFER_REQUEST')
+            ? 'Authority / Bank Impersonation & Extortion Scam'
+            : detectedPatterns[0]?.label ?? 'Routine / Informational Message',
+        reasoning:
+          riskScore >= 65
+            ? 'Message combines coercive threat, secrecy, or payment-demand intent consistent with known scam scripts.'
+            : riskScore >= 30
+              ? 'Contains caution signals requiring independent verification before acting.'
+              : 'No coercive threat, secrecy pressure, or unverified payment-extortion intent detected.',
+        suspiciousSentences: [],
+        redFlags: detectedPatterns.map((p) => p.label).slice(0, 5),
+      },
     },
   };
 }

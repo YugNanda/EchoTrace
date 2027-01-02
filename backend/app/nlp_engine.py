@@ -47,9 +47,12 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "paise bhej", "paise transfer", "paisa chahiye", "cash chahiye",
             "scan kar", "bhej do", "bhejo", "transfer kar do", "crypto", "bitcoin", "usdt",
             "rupee", "rupees", "ruppe", "ruppes", "rupiya", "get rid of",
+            "deposit", "deposit to", "deposit on", "deposit into", "my upi", "upi id",
+            "on my upi", "to my upi", "send to my", "pay to my", "transfer to my",
             "settle the matter", "settle this matter", "close this case",
             "clear your name", "drop the case", "pay fine", "pay penalty",
-            "pay to release", "bribe", "send cash", "wire me",
+            "pay to release", "bribe", "send cash", "wire me", "free you from",
+            "free u from", "save you from", "clear you from",
             "पैसे भेजो", "पैसे भेज", "भेज दो", "भेजो", "ट्रांसफर", "यूपीआई", "रुपये", "रुपए", "खाता",
             "টাকা পাঠাও", "পাঠিয়ে দাও", "টাকা", "ট্রান্সফার", "ইউপিআই", "রুপি",
             "பணம் அனுப்பு", "ரூபாய்", "பணம்", "அனுப்பு", "யூபிஐ",
@@ -73,6 +76,11 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "court order", "audit escalation", "falls on you", "freeze your account",
             "suspend your account", "case darj", "thana", "inspector", "giraftar",
             "notice bhej", "rbi compliance", "income tax", "raid",
+            "illegal", "illegal foreign", "foreign money", "black money", "hawala",
+            "money managment", "money management", "illegal transaction", "illegal activity",
+            "found in illegal", "linked with", "linked wth", "involved in", "suspicious activity",
+            "investigation", "criminal case", "police case", "bank fraud", "terror funding",
+            "free you from this", "free u from this", "clear your record", "release you",
             "पार्सल", "एयरपोर्ट", "पकड़ा", "ड्रग्स", "ड्रग", "सीबीआई", "साइबर सेल", "पुलिस", "गिरफ्तार", "वारंट", "जेल",
             "পার্সেল", "বিমানবন্দর", "মাদক", "পুলিশ", "সিবিআই", "গ্রেপ্তার", "সাইবার সেল", "ধরা পড়েছে",
             "பார்சல்", "விமான நிலையம்", "போதை", "போலீஸ்", "சிபிஐ", "கைது", "சைபர்", "பிடிபட்டது",
@@ -106,7 +114,11 @@ PATTERN_RULES: list[dict[str, Any]] = [
         "description": "Discourages calling others, hanging up, or consulting family/colleagues.",
         "phrases": [
             "don't tell anyone", "do not tell", "keep this confidential",
+            "dont tell anyone", "dont tell", "do not tell anyone", "dont inform",
             "keep it secret", "nobody should know", "do not loop in",
+            "private conversation", "private call", "private matter", "strictly private",
+            "keep this private", "keep it private", "keep quiet", "dont share this",
+            "do not share this", "tell nobody", "secret matter",
             "don't hang up", "do not disconnect", "stay on the line",
             "stay on video call", "don't tell finance", "between us",
             "kisi ko mat batana", "papa ko mat batana", "mummy ko mat batana",
@@ -143,6 +155,9 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "borrowed phone", "friend's phone", "recognize my voice", "it's me",
             "this is your cfo", "this is the ceo", "speaking from board meeting",
             "in a meeting can't take calls", "don't call my old number",
+            "bank manager", "bank officer", "from bank", "calling from bank",
+            "fraud department", "security department", "compliance officer", "kyc officer",
+            "rbi officer", "account ending with", "account ending in", "bank account",
             "mera phone kharab", "dusra number", "naya number", "papa main hoon",
             "mummy main hoon", "main tera bhai", "dost ka phone", "meri awaz",
             "bhaiya", "भैया", "पापा", "मम्मी",
@@ -172,7 +187,8 @@ AMOUNT_REGEX = re.compile(
     r"(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?(?:\s?(?:k|lakh|lac|crore|cr|thousand))?"
     r"|\b[\d,]+(?:\.\d+)?\s?(?:lakh|lac|crore|thousand|rupees?|ruppes?|rupiya|rs\.?|inr)\b"
     r"|\b[\d,]+(?:\.\d+)?\s?(?:रुपये|रुपए|हज़ार|हजार|लाख|करोड़|টাকা|রুপি|রুপী|হাজার|লাখ|ரூபாய்|ஆயிரம்|லட்சம்|ਰੁਪਏ|ਹਜ਼ਾਰ|ਲੱਖ)"
-    r"|\b(?:send|pay|transfer)\s+(?:₹|rs\.?|inr)?\s?[\d,]{3,}\b",
+    r"|\b(?:send|pay|transfer|deposit|remit|wire|give)\s+(?:₹|rs\.?|inr|amount\s+of\s+)?\s?[\d,]{3,}\b"
+    r"|\b[\d,]{4,}(?:\.\d+)?\s+(?:on|to|in|into|via)\s+(?:my\s+|this\s+|the\s+)?(?:upi|account|bank|gpay|paytm|phonepe)\b",
     re.IGNORECASE,
 )
 UPI_REGEX = re.compile(
@@ -406,10 +422,15 @@ def analyze_conversation(transcript: str) -> dict[str, Any]:
         raw_score += 8
 
     codes = {p["code"] for p in detected_patterns}
-    # Classic extortion / digital-arrest / customs-drug-parcel combo boost:
-    # Threat + Financial request together is high-severity fraud even without urgency keywords.
+    # Classic extortion / digital-arrest / bank-impersonation / customs-parcel combo boosts:
     if "THREATS_AND_COERCION" in codes and "MONEY_TRANSFER_REQUEST" in codes:
         raw_score += 24
+    if "SECRECY_ISOLATION" in codes and "MONEY_TRANSFER_REQUEST" in codes:
+        raw_score += 18
+    if "THREATS_AND_COERCION" in codes and "SECRECY_ISOLATION" in codes:
+        raw_score += 16
+    if "FAMILY_OR_EXEC_IMPERSONATION" in codes and "SECRECY_ISOLATION" in codes:
+        raw_score += 12
     if "THREATS_AND_COERCION" in codes and entities["amounts"]:
         raw_score += 12
 
@@ -494,6 +515,11 @@ def analyze_conversation(transcript: str) -> dict[str, Any]:
             "Standard vigilance applies. Never disclose OTP, UPI PIN, or passwords.",
         ]
 
+    # Build deterministic sentence-level semantic breakdown (fallback when Gemini key unavailable)
+    semantic_analysis = build_heuristic_semantic_analysis(
+        clean_text, risk_score, risk_level, detected_patterns, entities
+    )
+
     return {
         "riskScore": risk_score,
         "riskLevel": risk_level,
@@ -505,6 +531,83 @@ def analyze_conversation(transcript: str) -> dict[str, Any]:
         "extractedEntities": entities,
         "explanations": explanations,
         "recommendedActions": recommended_actions,
+        "semanticAnalysis": semantic_analysis,
+    }
+
+
+def build_heuristic_semantic_analysis(
+    text: str,
+    risk_score: int,
+    risk_level: str,
+    detected_patterns: list[dict[str, Any]],
+    entities: dict[str, list[str]],
+) -> dict[str, Any]:
+    """Produce a structured sentence-by-sentence legitimacy check without an external LLM."""
+    raw_sentences = [
+        s.strip()
+        for s in re.split(r"(?<=[.!?।])\s+|\n+|(?<=,)\s+(?=(?:deposit|send|pay|transfer|dont|don't|do not|i will free|otherwise|immediately))", text, flags=re.IGNORECASE)
+        if s.strip()
+    ]
+    if not raw_sentences:
+        raw_sentences = [text.strip()] if text.strip() else []
+
+    suspicious_sentences: list[dict[str, str]] = []
+    for sent in raw_sentences:
+        reasons: list[str] = []
+        sent_low = sent.lower()
+        for rule in PATTERN_RULES:
+            hits = [p for p in rule["phrases"] if _find_phrase_spans(sent, p)]
+            if hits:
+                reasons.append(f"{rule['label']} ({', '.join(hits[:2])})")
+        if not reasons and re.search(r"\b(illegal|extort|bribe|free u|free you|private conversation|dont tell|deposit\s+[\d,]+)\b", sent_low):
+            reasons.append("Potential coercive, secretive, or payment-pressure phrasing")
+        if reasons:
+            suspicious_sentences.append({
+                "sentence": sent[:220],
+                "reason": " · ".join(reasons[:2]),
+                "severity": "High" if len(reasons) >= 2 else "Medium",
+            })
+
+    codes = {p["code"] for p in detected_patterns}
+    if "THREATS_AND_COERCION" in codes and "MONEY_TRANSFER_REQUEST" in codes:
+        intent = "Authority / Bank Impersonation & Extortion Scam"
+    elif "CREDENTIAL_OR_OTP_THEFT" in codes:
+        intent = "Credential / OTP / Remote-Access Takeover Scam"
+    elif "EMOTIONAL_MANIPULATION" in codes and "MONEY_TRANSFER_REQUEST" in codes:
+        intent = "Family Emergency / Emotional Manipulation Scam"
+    elif "SECRECY_ISOLATION" in codes and "MONEY_TRANSFER_REQUEST" in codes:
+        intent = "Secretive Payment Coercion Attempt"
+    elif detected_patterns:
+        intent = detected_patterns[0]["label"]
+    else:
+        intent = "Routine / Informational Message"
+
+    if risk_score >= 65:
+        legitimacy = "FRAUDULENT"
+        reasoning = (
+            f"Message combines {len(detected_patterns)} fraud indicator(s)"
+            + (f" and {len(entities['amounts'])} monetary demand(s)" if entities["amounts"] else "")
+            + " matching known social-engineering or extortion intent. Do not comply or send funds."
+        )
+    elif risk_score >= 30:
+        legitimacy = "SUSPICIOUS"
+        reasoning = (
+            "Contains caution signals such as payment, secrecy, or identity claims that require independent verification before acting."
+        )
+    else:
+        legitimacy = "LEGITIMATE"
+        reasoning = (
+            "No coercive threat, secrecy pressure, or unverified payment-extortion intent was detected in the sentence structure."
+        )
+
+    return {
+        "engine": "heuristic-sentence-nlp",
+        "legitimacy": legitimacy,
+        "semanticScore": risk_score,
+        "intent": intent,
+        "reasoning": reasoning,
+        "suspiciousSentences": suspicious_sentences[:5],
+        "redFlags": [p["label"] for p in detected_patterns[:5]],
     }
 
 

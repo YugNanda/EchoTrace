@@ -219,9 +219,144 @@ def get_conversation_presets() -> dict[str, Any]:
     return {"presets": CONVERSATION_PRESETS}
 
 
+async def _analyze_semantics_with_gemini(transcript: str) -> dict[str, Any] | None:
+    """Use Gemini 2.5 Flash to understand the true semantic meaning & intent of sentences
+    in English, Hinglish, Hindi, Bengali, Tamil, or Punjabi — catching typos, paraphrasing,
+    extortion, bank impersonation, and genuinely legitimate messages."""
+    import json
+    import os
+    import httpx
+
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not gemini_key or not transcript.strip():
+        return None
+
+    system_prompt = (
+        "You are an expert Indian cybersecurity & voice-fraud NLP analyst. "
+        "Analyze the MEANING, INTENT, and LEGITIMACY of the message/transcript below, "
+        "even if it has spelling mistakes, shorthand ('ur', 'wth', 'dont', 'u'), Hinglish, "
+        "Hindi, Bengali, Tamil, or Punjabi. "
+        "Distinguish carefully between REAL fraud/extortion/impersonation/secrecy scams "
+        "(e.g., fake bank/police/CBI claims, accusations of illegal money/parcels, asking to deposit "
+        "to a personal UPI ID to 'free' someone, demanding secrecy/'private conversation', OTP/PIN requests, "
+        "family emergency money pleas) vs genuinely LEGITIMATE routine conversations "
+        "(normal greetings, scheduled invoice checks, harmless reminders). "
+        "Return ONLY valid JSON matching this exact schema:\n"
+        "{\n"
+        '  "semanticScore": <integer 0 to 99>,\n'
+        '  "legitimacy": "<FRAUDULENT | SUSPICIOUS | LEGITIMATE>",\n'
+        '  "intent": "<short 3-7 word intent label>",\n'
+        '  "reasoning": "<clear 1-2 sentence explanation of why this message is fraud, suspicious, or legitimate>",\n'
+        '  "suspiciousSentences": [\n'
+        '    {"sentence": "<exact phrase/clause>", "reason": "<why it is risky>", "severity": "<High | Medium>"}\n'
+        "  ],\n"
+        '  "redFlags": ["<concise red flag>"],\n'
+        '  "recommendedAction": "<1 clear action sentence>"\n'
+        "}"
+    )
+
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": f"{system_prompt}\n\nMESSAGE TO ANALYZE:\n\"\"\"\n{transcript.strip()[:3000]}\n\"\"\""}
+                ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key}",
+                json=payload,
+            )
+        if resp.status_code != 200:
+            logger.warning("Gemini semantic NLP returned HTTP %s", resp.status_code)
+            return None
+
+        data = resp.json()
+        candidates = data.get("candidates") or []
+        if not candidates:
+            return None
+        parts = (candidates[0].get("content") or {}).get("parts") or []
+        raw_json = "".join(p.get("text", "") for p in parts).strip()
+        parsed = json.loads(raw_json)
+        if not isinstance(parsed, dict):
+            return None
+
+        score = int(max(0, min(99, int(parsed.get("semanticScore", 0)))))
+        legit = str(parsed.get("legitimacy", "SUSPICIOUS")).upper()
+        if legit not in ("FRAUDULENT", "SUSPICIOUS", "LEGITIMATE"):
+            legit = "FRAUDULENT" if score >= 65 else "SUSPICIOUS" if score >= 30 else "LEGITIMATE"
+
+        return {
+            "engine": "gemini-2.5-flash",
+            "legitimacy": legit,
+            "semanticScore": score,
+            "intent": str(parsed.get("intent", "Conversation Intent Check"))[:120],
+            "reasoning": str(parsed.get("reasoning", "")).strip()[:500],
+            "suspiciousSentences": [
+                {
+                    "sentence": str(item.get("sentence", ""))[:240],
+                    "reason": str(item.get("reason", ""))[:220],
+                    "severity": "High" if str(item.get("severity", "Medium")).lower() == "high" else "Medium",
+                }
+                for item in (parsed.get("suspiciousSentences") or [])[:6]
+                if isinstance(item, dict) and item.get("sentence")
+            ],
+            "redFlags": [str(f)[:100] for f in (parsed.get("redFlags") or [])[:6]],
+            "recommendedAction": str(parsed.get("recommendedAction", "")).strip()[:240],
+        }
+    except Exception as exc:
+        logger.warning("Gemini semantic NLP failed: %s", exc)
+        return None
+
+
 @app.post("/api/conversation/analyze", tags=["Conversation Risk Engine"])
-def analyze_conversation_endpoint(body: ConversationAnalyzeRequest) -> dict[str, Any]:
+async def analyze_conversation_endpoint(body: ConversationAnalyzeRequest) -> dict[str, Any]:
     analysis = analyze_conversation(body.transcript)
+    semantic = await _analyze_semantics_with_gemini(body.transcript)
+
+    if semantic is not None:
+        analysis["semanticAnalysis"] = semantic
+        # Fuse deterministic rule score + Gemini semantic meaning score:
+        # Never let a paraphrased scam slip past the rules with a low score!
+        rule_score = int(analysis.get("riskScore", 0))
+        sem_score = int(semantic["semanticScore"])
+        if sem_score >= 55 or semantic["legitimacy"] == "FRAUDULENT":
+            fused_score = max(rule_score, sem_score)
+        elif semantic["legitimacy"] == "LEGITIMATE" and rule_score < 45:
+            fused_score = min(rule_score, max(sem_score, int(round((rule_score + sem_score) / 2))))
+        else:
+            fused_score = max(rule_score, sem_score)
+
+        analysis["riskScore"] = int(max(0, min(99, fused_score)))
+        if analysis["riskScore"] >= 75:
+            analysis["riskLevel"] = "Critical"
+            analysis["verdict"] = f"Fraudulent — {semantic['intent']}"
+        elif analysis["riskScore"] >= 50:
+            analysis["riskLevel"] = "High"
+            analysis["verdict"] = f"High Fraud Risk — {semantic['intent']}"
+        elif analysis["riskScore"] >= 25:
+            analysis["riskLevel"] = "Elevated"
+            analysis["verdict"] = f"Suspicious — {semantic['intent']}"
+        else:
+            analysis["riskLevel"] = "Low"
+            analysis["verdict"] = f"Likely Legitimate — {semantic['intent']}"
+
+        if semantic.get("reasoning"):
+            analysis["explanations"] = [semantic["reasoning"], *analysis.get("explanations", [])]
+        if semantic.get("recommendedAction"):
+            analysis["recommendedActions"] = [
+                semantic["recommendedAction"],
+                *[a for a in analysis.get("recommendedActions", []) if a != semantic["recommendedAction"]],
+            ][:4]
+
     record: dict[str, Any] = {
         "id": f"CONV-{datetime.now().strftime('%Y')}-{uuid.uuid4().hex[:5].upper()}",
         "callerLabel": body.callerLabel.strip() or "Unknown Caller",

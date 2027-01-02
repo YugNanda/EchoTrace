@@ -334,7 +334,7 @@ export function LiveProtectionPage() {
           storageMode={storageMode}
           error={apiError}
           onRetry={loadInitial}
-          engineNote="English + Hinglish NLP Engine"
+          engineNote="Gemini Semantic + 5-Language NLP Engine"
         />
 
         {/* Primary NLP Analyzer Workbench */}
@@ -351,7 +351,7 @@ export function LiveProtectionPage() {
                   align="left"
                 />
               </div>
-              <Badge tone="cyan">English + Hinglish</Badge>
+              <Badge tone="cyan">Semantic 5-Lang NLP</Badge>
             </CardHeader>
             <CardBody className="space-y-3.5 p-4">
               {/* Scenario Presets */}
@@ -525,6 +525,91 @@ export function LiveProtectionPage() {
                     </div>
                     <p className="mt-2 text-[12px] font-medium text-et-text">{analysis.verdict}</p>
                   </div>
+
+                  {/* Semantic Sentence Meaning & Legitimacy Check */}
+                  {analysis.semanticAnalysis && (
+                    <div
+                      className={cn(
+                        'rounded-md border p-3.5 text-[12px]',
+                        analysis.semanticAnalysis.legitimacy === 'FRAUDULENT'
+                          ? 'border-et-critical/45 bg-et-critical/10'
+                          : analysis.semanticAnalysis.legitimacy === 'SUSPICIOUS'
+                            ? 'border-et-warning/45 bg-et-warning/10'
+                            : 'border-et-success/40 bg-et-success/10'
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
+                          <Sparkles className="h-3.5 w-3.5 text-et-cyan" aria-hidden="true" />
+                          Sentence Meaning Check
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="rounded border border-et-border bg-et-bg px-1.5 py-0.5 font-mono text-[9.5px] text-et-text-muted">
+                            {analysis.semanticAnalysis.engine === 'gemini-2.5-flash'
+                              ? 'Gemini Semantic'
+                              : 'Heuristic NLP'}
+                          </span>
+                          <Badge
+                            tone={
+                              analysis.semanticAnalysis.legitimacy === 'FRAUDULENT'
+                                ? 'critical'
+                                : analysis.semanticAnalysis.legitimacy === 'SUSPICIOUS'
+                                  ? 'warning'
+                                  : 'success'
+                            }
+                            dot
+                          >
+                            {analysis.semanticAnalysis.legitimacy}
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <p
+                        className={cn(
+                          'mt-2 text-[13px] font-semibold',
+                          analysis.semanticAnalysis.legitimacy === 'FRAUDULENT'
+                            ? 'text-et-critical'
+                            : analysis.semanticAnalysis.legitimacy === 'SUSPICIOUS'
+                              ? 'text-et-warning'
+                              : 'text-et-success'
+                        )}
+                      >
+                        {analysis.semanticAnalysis.intent}
+                      </p>
+                      <p className="mt-1 leading-relaxed text-et-text-secondary">
+                        {analysis.semanticAnalysis.reasoning}
+                      </p>
+
+                      {analysis.semanticAnalysis.suspiciousSentences.length > 0 && (
+                        <div className="mt-2.5 space-y-1.5 border-t border-et-border/60 pt-2">
+                          <p className="font-mono text-[9.5px] tracking-[0.05em] text-et-text-muted uppercase">
+                            Flagged Sentence Breakdown
+                          </p>
+                          {analysis.semanticAnalysis.suspiciousSentences.slice(0, 4).map((s, idx) => (
+                            <div
+                              key={`${idx}-${s.sentence.slice(0, 12)}`}
+                              className="rounded border border-et-border bg-et-bg/90 px-2.5 py-1.5"
+                            >
+                              <p className="text-[11.5px] font-medium text-et-text">
+                                &ldquo;{s.sentence}&rdquo;
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-et-text-secondary">
+                                <span
+                                  className={cn(
+                                    'mr-1.5 font-mono text-[9.5px] uppercase',
+                                    s.severity === 'High' ? 'text-et-critical' : 'text-et-warning'
+                                  )}
+                                >
+                                  {s.severity}:
+                                </span>
+                                {s.reason}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Category Score Bars */}
                   <div className="space-y-2.5">

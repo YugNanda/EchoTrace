@@ -74,6 +74,23 @@ export interface ExtractedEntities {
   urls: string[];
 }
 
+export interface SuspiciousSentence {
+  sentence: string;
+  reason: string;
+  severity: 'High' | 'Medium';
+}
+
+export interface SemanticAnalysis {
+  engine: 'gemini-2.5-flash' | 'heuristic-sentence-nlp' | string;
+  legitimacy: 'FRAUDULENT' | 'SUSPICIOUS' | 'LEGITIMATE';
+  semanticScore: number;
+  intent: string;
+  reasoning: string;
+  suspiciousSentences: SuspiciousSentence[];
+  redFlags: string[];
+  recommendedAction?: string;
+}
+
 export interface ConversationAnalysis {
   riskScore: number;
   riskLevel: 'Low' | 'Elevated' | 'High' | 'Critical';
@@ -85,6 +102,7 @@ export interface ConversationAnalysis {
   extractedEntities: ExtractedEntities;
   explanations: string[];
   recommendedActions: string[];
+  semanticAnalysis?: SemanticAnalysis;
 }
 
 export interface ConversationRecord {

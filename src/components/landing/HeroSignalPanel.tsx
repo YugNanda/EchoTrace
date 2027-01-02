@@ -191,7 +191,7 @@ export function HeroSignalPanel() {
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-et-border pt-2.5 text-[10.5px] text-et-text-muted">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5 text-et-cyan" aria-hidden="true" />
-            <span>Probabilistic indicator · mock data</span>
+            <span>Probabilistic indicator · visual reference</span>
           </span>
           <DecryptedText
             text={isCritical ? 'SIG:ANOM-91F' : 'SIG:BASE-08A'}

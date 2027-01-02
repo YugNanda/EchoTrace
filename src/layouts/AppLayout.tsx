@@ -163,7 +163,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
     pushToast({
       variant: 'info',
       title: 'Signed out',
-      description: 'Local EchoTrace demonstration session cleared.',
+      description: 'Your EchoTrace session has been signed out.',
     });
     navigate(ROUTES.login, { replace: true });
   };

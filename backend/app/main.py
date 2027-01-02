@@ -616,7 +616,7 @@ def create_incident(body: IncidentCreateRequest) -> dict[str, Any]:
         "amountINR": float(body.amountINR),
         "incidentDate": inc_date,
         "category": body.category,
-        "maskedRegion": body.maskedRegion.strip() or "West Zone · MH",
+        "maskedRegion": body.maskedRegion.strip() or "India",
         "description": body.description.strip() or "Incident dossier captured via EchoTrace platform.",
         "transcriptSnapshot": body.transcriptSnapshot.strip(),
         "evidenceIds": list(dict.fromkeys(body.evidenceIds)),

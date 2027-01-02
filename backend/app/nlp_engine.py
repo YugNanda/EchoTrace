@@ -210,67 +210,7 @@ STOP_WORDS = {
     "thi", "nahi", "bhi", "aur", "par", "koi", "yeh", "woh", "abhi", "ko", "ka", "ki",
 }
 
-CONVERSATION_PRESETS: list[dict[str, str]] = [
-    {
-        "id": "digital-arrest",
-        "title": "Digital Arrest / CBI Threat",
-        "channel": "WhatsApp Video Call",
-        "transcript": (
-            "This is Inspector Verma from CBI Cyber Cell. An illegal parcel with drugs "
-            "and money laundering links was seized in your name with an arrest warrant issued. "
-            "Do not disconnect or stay on video call, and don't tell anyone. You are under "
-            "digital arrest. To avoid jail, transfer ₹2,50,000 immediately within 15 minutes "
-            "to the RBI safe account verify.cyberdesk@okaxis or share your OTP for verification. "
-            "Call +91 9820411822 if cut."
-        ),
-    },
-    {
-        "id": "family-hospital",
-        "title": "Family Emergency (Hinglish)",
-        "channel": "Unknown Mobile Call",
-        "transcript": (
-            "Papa main hoon, mera phone kharab ho gaya hai, yeh dost ka phone hai. "
-            "Mera bahut bada accident ho gaya hai, hospital mein hoon aur doctor ne kaha "
-            "surgery abhi karni padegi, bahut bleeding ho rahi hai. Please bhai kisi ko mat "
-            "batana, mummy ko mat batana. Turant ₹45,000 bhej do doctor account pe "
-            "care.aid99@ybl, mera upi band hai. Abhi ke abhi paise transfer kar do, time nahi hai!"
-        ),
-    },
-    {
-        "id": "cfo-wire",
-        "title": "Executive Voice Clone Wire",
-        "channel": "Inbound Phone Call",
-        "transcript": (
-            "This is your CFO speaking from a board meeting, I can't take calls on my old number. "
-            "Please keep this confidential and do not loop in finance yet. We need an urgent "
-            "RTGS wire transfer of ₹8,50,000 released immediately within 20 minutes before cutoff. "
-            "Use the updated escrow account ending in 440199882112 with IFSC HDFC0001234. "
-            "If this misses cutoff, our audit escalation falls on you."
-        ),
-    },
-    {
-        "id": "bank-kyc",
-        "title": "Bank KYC / OTP Scam",
-        "channel": "Phone Call + SMS",
-        "transcript": (
-            "Urgent alert from bank compliance team! Your account will be blocked right now "
-            "due to pending KYC update. Install AnyDesk or TeamViewer to share your screen "
-            "and read out the OTP verification code immediately. Visit http://kyc-fix-secure.example "
-            "within 10 minutes or penalty legal action will apply."
-        ),
-    },
-    {
-        "id": "benign-vendor",
-        "title": "Routine Vendor Check (Low Risk)",
-        "channel": "Verified Office Line",
-        "transcript": (
-            "Good morning, this is the quarterly invoice reconciliation from Apex Logistics. "
-            "Please confirm our scheduled payment of ₹75,000 matches your purchase order #4412 "
-            "on your regular review cycle next Tuesday. Feel free to call back on our listed "
-            "office number whenever convenient. Thank you."
-        ),
-    },
-]
+CONVERSATION_PRESETS: list[dict[str, str]] = []
 
 
 def _find_phrase_spans(text: str, phrase: str) -> list[tuple[int, int, str]]:

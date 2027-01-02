@@ -19,7 +19,7 @@ import { useToast } from '@/hooks/useToast';
 export function EmergencySupportPage() {
   const { t } = useLanguage();
   const { pushToast } = useToast();
-  const [checkedIds, setCheckedIds] = useState<string[]>(['chk-audio']);
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
 
   const toggleItem = (id: string) => {
     setCheckedIds((prev) =>

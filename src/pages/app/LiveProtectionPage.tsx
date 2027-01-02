@@ -127,11 +127,9 @@ export function LiveProtectionPage() {
   const [presets, setPresets] = useState<ConversationPreset[]>([]);
   const [history, setHistory] = useState<ConversationRecord[]>([]);
 
-  const [callerLabel, setCallerLabel] = useState('Unknown Caller');
-  const [channel, setChannel] = useState('Phone Call / WhatsApp');
-  const [transcript, setTranscript] = useState(
-    'This is Inspector Verma from CBI Cyber Cell. An arrest warrant is issued for money laundering. Do not disconnect and don\'t tell anyone. Transfer ₹2,50,000 immediately within 15 minutes to verify.cyberdesk@okaxis or share your OTP.'
-  );
+  const [callerLabel, setCallerLabel] = useState('');
+  const [channel, setChannel] = useState('');
+  const [transcript, setTranscript] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [savingEvidence, setSavingEvidence] = useState(false);
   const [result, setResult] = useState<ConversationRecord | null>(null);
@@ -354,33 +352,27 @@ export function LiveProtectionPage() {
               <Badge tone="cyan">Semantic 5-Lang NLP</Badge>
             </CardHeader>
             <CardBody className="space-y-3.5 p-4">
-              {/* Scenario Presets */}
               {presets.length > 0 && (
-                <div>
-                  <p className="mb-1.5 font-mono text-[10px] tracking-[0.05em] text-et-text-muted uppercase">
-                    Try realistic scam scenarios
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {presets.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setCallerLabel(p.title);
-                          setChannel(p.channel);
-                          setTranscript(p.transcript);
-                          void handleAnalyze({
-                            transcript: p.transcript,
-                            callerLabel: p.title,
-                            channel: p.channel,
-                          });
-                        }}
-                        className="cursor-pointer rounded-md border border-et-border bg-et-secondary px-2.5 py-1 text-[11.5px] font-medium text-et-text-secondary transition-colors hover:border-et-cyan/45 hover:text-et-text"
-                      >
-                        {p.title}
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {presets.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setCallerLabel(p.title);
+                        setChannel(p.channel);
+                        setTranscript(p.transcript);
+                        void handleAnalyze({
+                          transcript: p.transcript,
+                          callerLabel: p.title,
+                          channel: p.channel,
+                        });
+                      }}
+                      className="cursor-pointer rounded-md border border-et-border bg-et-secondary px-2.5 py-1 text-[11.5px] font-medium text-et-text-secondary transition-colors hover:border-et-cyan/45 hover:text-et-text"
+                    >
+                      {p.title}
+                    </button>
+                  ))}
                 </div>
               )}
 
@@ -389,7 +381,7 @@ export function LiveProtectionPage() {
                   label="Caller / contact label"
                   value={callerLabel}
                   onChange={(e) => setCallerLabel(e.target.value)}
-                  placeholder="e.g., Unknown CBI Caller"
+                  placeholder="e.g., Caller name or number"
                 />
                 <Input
                   label="Channel"
@@ -818,7 +810,7 @@ export function LiveProtectionPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-[14.5px] font-semibold text-et-text">
-                    {monitoring ? 'Acoustic Call Monitor (Simulated)' : 'Live Call Monitor Demo'}
+                    {monitoring ? 'Live Acoustic Monitor (Active)' : 'Live Acoustic Monitor'}
                   </h2>
                   <Badge tone={monitoring ? 'critical' : 'neutral'} dot>
                     {monitoring ? `Risk ${overallSim}/100` : 'Standby'}

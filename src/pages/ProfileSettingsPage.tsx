@@ -85,7 +85,7 @@ export function ProfileSettingsPage() {
     pushToast({
       variant: 'info',
       title: 'Session revoked (simulated)',
-      description: 'Removed secondary device from active mock sessions.',
+      description: 'Removed secondary device from active sessions.',
     });
   };
 
@@ -202,7 +202,7 @@ export function ProfileSettingsPage() {
                   size="sm"
                   onClick={handleToggle2FA}
                 >
-                  {user.twoFactorEnabled ? 'Disable (Demo)' : 'Enable 2FA'}
+                  {user.twoFactorEnabled ? 'Disable 2FA' : 'Enable 2FA'}
                 </Button>
               </div>
 

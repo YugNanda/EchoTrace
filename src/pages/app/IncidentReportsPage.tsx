@@ -67,7 +67,7 @@ export function IncidentReportsPage() {
   const [suspectUpiId, setSuspectUpiId] = useState('');
   const [suspectBankAccount, setSuspectBankAccount] = useState('');
   const [impersonatedIdentity, setImpersonatedIdentity] = useState('');
-  const [maskedRegion, setMaskedRegion] = useState('West Zone · MH');
+  const [maskedRegion, setMaskedRegion] = useState('');
   const [category, setCategory] = useState<FraudCategory>('Executive Voice Cloning');
   const [amountINR, setAmountINR] = useState('');
   const [incidentDate, setIncidentDate] = useState(new Date().toISOString().slice(0, 10));
@@ -218,6 +218,7 @@ export function IncidentReportsPage() {
     setSuspectUpiId('');
     setSuspectBankAccount('');
     setImpersonatedIdentity('');
+    setMaskedRegion('');
     setAmountINR('');
     setDescription('');
     setTranscriptSnapshot('');
@@ -825,6 +826,7 @@ export function IncidentReportsPage() {
                       <Input
                         label="Zone / region *"
                         value={maskedRegion}
+                        placeholder="e.g., Mumbai, Maharashtra"
                         onChange={(e) => {
                           setMaskedRegion(e.target.value);
                           if (step1Errors.maskedRegion)

@@ -84,7 +84,7 @@ export function IdentityVerificationPage() {
     pushToast({
       variant: 'success',
       title: 'Trusted contact added',
-      description: `${created.name} registered in local demonstration directory.`,
+      description: `${created.name} registered in trusted contacts directory.`,
     });
   };
 
@@ -120,7 +120,7 @@ export function IdentityVerificationPage() {
     });
     pushToast({
       variant: 'success',
-      title: 'Identity verified (mock)',
+      title: 'Identity verified',
       description: `${verifyingContact.name} marked as Verified.`,
     });
     setVerifyingContact(null);

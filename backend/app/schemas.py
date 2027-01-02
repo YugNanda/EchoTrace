@@ -59,7 +59,7 @@ class IncidentCreateRequest(BaseModel):
     transcriptSnapshot: str = Field(default="", max_length=8000)
     evidenceIds: list[str] = Field(default_factory=list, max_length=30)
     status: Literal["Draft", "Submitted", "Under Review", "Resolved"] = "Submitted"
-    maskedRegion: str = Field(default="West Zone · MH", max_length=60)
+    maskedRegion: str = Field(default="", max_length=60)
 
 
 class IncidentUpdateRequest(BaseModel):

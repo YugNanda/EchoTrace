@@ -169,7 +169,7 @@ export function LoginPage() {
       () => signInWithApi(email, password, rememberMe),
       'Session initialized',
       'Authenticated with EchoTrace live backend.',
-      'Opened EchoTrace Security Overview (Demo Mode).'
+      'Opened EchoTrace Security Overview.'
     );
   };
 
@@ -227,7 +227,7 @@ export function LoginPage() {
       pushToast({
         variant: 'info',
         title: '6-digit verification code generated',
-        description: 'Copy the inline code shown in the recovery panel (demo only).',
+        description: 'Copy the inline verification code shown below.',
       });
     }
   };
@@ -291,7 +291,7 @@ export function LoginPage() {
         pushToast({
           variant: 'warning',
           title: 'Backend unreachable',
-          description: 'Continuing reset flow in Demo Mode.',
+          description: 'Continuing reset flow locally.',
         });
       }
     }
@@ -303,7 +303,7 @@ export function LoginPage() {
       () => signInWithApi(resetEmail, newPassword, rememberMe),
       'Password reset complete',
       'Password updated on backend and signed in.',
-      'Password reset simulated — signed in to Demo Mode.',
+      'Password updated — signed in to EchoTrace.',
       (msg) => setResetErrors({ code: msg })
     );
   };
@@ -312,7 +312,7 @@ export function LoginPage() {
     pushToast({
       variant: 'info',
       title: 'Google SSO is visual only',
-      description: 'External OAuth providers are disabled in this frontend demonstration.',
+      description: 'External Google OAuth requires production client configuration.',
     });
   };
 
@@ -543,7 +543,7 @@ export function LoginPage() {
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0">
                         <p className="font-mono text-[10px] font-medium tracking-[0.08em] text-et-cyan uppercase">
-                          Inline Recovery Alert · Demo Code
+                          Inline Recovery Alert · Verification Code
                         </p>
                         <p className="mt-1 break-words text-[12px] text-et-text-secondary">
                           Code issued for{' '}

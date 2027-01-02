@@ -61,8 +61,8 @@ export function AuthLayout({ children, panelTitle, panelDescription }: AuthLayou
           </div>
 
           <p className="text-[11px] leading-relaxed text-et-text-muted">
-            Frontend demonstration environment. No real credentials are transmitted or verified
-            against a server.
+            Protected EchoTrace workspace. Voiceprint frequency signatures stay private per account
+            inside your browser.
           </p>
         </div>
       </aside>

@@ -3,11 +3,8 @@ import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Archive,
-  AudioWaveform,
-  Bell,
-  ChevronRight,
   FileWarning,
+  Fingerprint,
   HelpCircle,
   LayoutDashboard,
   LogOut,
@@ -24,24 +21,25 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import { AudioWaveform, Bell, ChevronRight } from 'lucide-react';
 import { EchoTraceLogo } from '@/components/brand/EchoTraceLogo';
 import { ProfileDropdown } from '@/components/profile/ProfileDropdown';
 import { Badge } from '@/components/ui/Badge';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { APP_NAV_ITEMS, BRAND, ROUTES } from '@/constants';
-import { RECENT_ALERTS, RECENT_VOICE_ANALYSES } from '@/data/mockPhase2';
-import { INITIAL_EVIDENCE_ITEMS } from '@/data/mockPhase3';
+import { loadUserAnalyses } from '@/lib/userStore';
+import { loadVoiceprints } from '@/lib/voiceprint';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/useToast';
 import { cn } from '@/lib/utils';
 
 const NAV_ICON_MAP = {
   LayoutDashboard,
+  Fingerprint,
   AudioWaveform,
   Radio,
   UserCheck,
   ShieldAlert,
-  Archive,
   FileWarning,
   Network,
   PhoneCall,
@@ -108,34 +106,39 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
       path: item.path,
     }));
 
-    const records = RECENT_VOICE_ANALYSES.filter(
-      (rec) =>
-        !q ||
-        rec.title.toLowerCase().includes(q) ||
-        rec.id.toLowerCase().includes(q) ||
-        rec.fileName.toLowerCase().includes(q)
-    ).map((rec) => ({
-      type: 'Analysis' as const,
-      label: rec.title,
-      meta: `${rec.id} · ${rec.classification}`,
-      path: ROUTES.voiceAnalysis,
-    }));
+    const userEmail = user?.email ?? '';
+    const records = loadUserAnalyses(userEmail)
+      .filter(
+        (rec) =>
+          !q ||
+          rec.title.toLowerCase().includes(q) ||
+          rec.id.toLowerCase().includes(q) ||
+          rec.fileName.toLowerCase().includes(q)
+      )
+      .map((rec) => ({
+        type: 'Analysis' as const,
+        label: rec.title,
+        meta: `${rec.id} · ${rec.classification}`,
+        path: ROUTES.voiceAnalysis,
+      }));
 
-    const evidence = INITIAL_EVIDENCE_ITEMS.filter(
-      (ev) =>
-        !q ||
-        ev.id.toLowerCase().includes(q) ||
-        ev.title.toLowerCase().includes(q) ||
-        ev.fileName.toLowerCase().includes(q)
-    ).map((ev) => ({
-      type: 'Evidence' as const,
-      label: ev.title,
-      meta: `${ev.id} · ${ev.integrityStatus}`,
-      path: ROUTES.evidenceVault,
-    }));
+    const voiceprints = loadVoiceprints(userEmail)
+      .filter(
+        (vp) =>
+          !q ||
+          vp.name.toLowerCase().includes(q) ||
+          vp.relationship.toLowerCase().includes(q) ||
+          vp.id.toLowerCase().includes(q)
+      )
+      .map((vp) => ({
+        type: 'Voiceprint' as const,
+        label: `${vp.name} (${vp.relationship})`,
+        meta: `${vp.signature.fundamentalFreqHz} Hz · Trusted Voice`,
+        path: ROUTES.voiceprintVault,
+      }));
 
-    return [...pages, ...records, ...evidence].slice(0, 9);
-  }, [searchQuery]);
+    return [...pages, ...voiceprints, ...records].slice(0, 9);
+  }, [searchQuery, user?.email]);
 
   if (!user) return null;
 
@@ -404,36 +407,36 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
                       <span className="text-[12.5px] font-semibold text-et-text">
                         Security Alerts
                       </span>
-                      <span className="font-mono text-[10px] text-et-text-muted">Mock Feed</span>
+                      <span className="font-mono text-[10px] text-et-text-muted">Live Feed</span>
                     </div>
                     <div className="divide-y divide-et-border">
-                      {RECENT_ALERTS.map((alert) => (
-                        <div key={alert.id} className="px-3.5 py-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={cn(
-                                'font-mono text-[10px] uppercase',
-                                alert.severity === 'critical'
-                                  ? 'text-et-critical'
-                                  : alert.severity === 'warning'
-                                    ? 'text-et-warning'
-                                    : 'text-et-cyan'
-                              )}
-                            >
-                              {alert.module}
-                            </span>
-                            <span className="font-mono text-[10px] text-et-text-muted tabular">
-                              {alert.time}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-[12.5px] font-medium text-et-text">
-                            {alert.title}
-                          </p>
-                          <p className="mt-0.5 text-[11.5px] leading-snug text-et-text-secondary">
-                            {alert.detail}
-                          </p>
+                      {loadUserAnalyses(user.email).filter((r) => r.syntheticProbability >= 55).length === 0 ? (
+                        <div className="px-4 py-6 text-center text-[12px] text-et-text-muted">
+                          No high-risk alerts yet. Analyze a call recording to see live alerts here.
                         </div>
-                      ))}
+                      ) : (
+                        loadUserAnalyses(user.email)
+                          .filter((r) => r.syntheticProbability >= 55)
+                          .slice(0, 4)
+                          .map((rec) => (
+                            <div key={rec.id} className="px-3.5 py-2.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-[10px] font-medium text-et-critical uppercase">
+                                  Voice Analysis
+                                </span>
+                                <span className="font-mono text-[10px] text-et-text-muted tabular">
+                                  {rec.date}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[12.5px] font-medium text-et-text">
+                                {rec.title}
+                              </p>
+                              <p className="mt-0.5 text-[11.5px] leading-snug text-et-text-secondary">
+                                Risk: {rec.syntheticProbability.toFixed(0)}/100 · {rec.classification}
+                              </p>
+                            </div>
+                          ))
+                      )}
                     </div>
                   </motion.div>
                 )}

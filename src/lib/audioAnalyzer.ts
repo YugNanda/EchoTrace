@@ -1,4 +1,10 @@
 import { analyzeLocalTranscript } from '@/lib/localNlp';
+import {
+  extractVoiceFrequencySignature,
+  matchAgainstVoiceprints,
+  type EnrolledVoiceprint,
+  type VoiceprintMatchResult,
+} from '@/lib/voiceprint';
 import type { VoiceAnalysisRecord, VoiceClassification } from '@/types/phase2';
 
 export function formatAudioTime(seconds: number): string {
@@ -183,12 +189,28 @@ export function classifyFromTranscript(
 export async function analyzeUploadedRecording(
   file: File,
   transcript = '',
-  language: 'auto' | 'hi' | 'en' = 'auto'
+  language: 'auto' | 'hi' | 'en' = 'auto',
+  enrolledVoiceprints: EnrolledVoiceprint[] = []
 ): Promise<{ record: VoiceAnalysisRecord; mode: 'stt' | 'transcript' | 'needs-stt' }> {
   const ext = file.name.split('.').pop()?.toUpperCase() || 'AUDIO';
   const sizeMB = Math.max(0.01, file.size / (1024 * 1024));
   const audioUrl = URL.createObjectURL(file);
   const metrics = await decodeRealAudioMetrics(file);
+
+  // Extract real frequency signature & match against user's enrolled Voiceprint Vault (max 5)
+  let incomingF0Hz: number | undefined;
+  let incomingCentroidHz: number | undefined;
+  let voiceprintMatches: VoiceprintMatchResult[] = [];
+  if (enrolledVoiceprints.length > 0) {
+    try {
+      const sig = await extractVoiceFrequencySignature(file);
+      incomingF0Hz = sig.fundamentalFreqHz;
+      incomingCentroidHz = sig.spectralCentroidHz;
+      voiceprintMatches = matchAgainstVoiceprints(sig, enrolledVoiceprints);
+    } catch {
+      // Non-fatal: continue with transcription & NLP
+    }
+  }
 
   // 1) Try FastAPI real transcription + Hindi/Hinglish/English NLP endpoint
   const riskBase =
@@ -245,7 +267,10 @@ export async function analyzeUploadedRecording(
       : null;
 
     const active = serverAnalysis ?? localFallback!;
-    const score = active.riskScore;
+    const bestMatch = voiceprintMatches[0];
+    const hasMismatch = Boolean(bestMatch && bestMatch.matchScore < 52);
+    const boostedScore = Math.min(99, active.riskScore + (hasMismatch ? 10 : 0));
+    const score = boostedScore;
     const classification: VoiceClassification =
       score >= 55
         ? 'Potentially Synthetic'
@@ -256,6 +281,10 @@ export async function analyzeUploadedRecording(
     const matched = active.detectedPatterns.flatMap((p) => p.matchedPhrases);
     const sttStatus =
       apiResult?.transcriptionStatus === 'transcribed' ? 'transcribed' : 'manual';
+
+    const vpAnomaly = hasMismatch && bestMatch
+      ? [`Voice frequency mismatch vs ${bestMatch.name} (${bestMatch.matchScore}% match, Δ${bestMatch.pitchDeltaHz > 0 ? '+' : ''}${bestMatch.pitchDeltaHz} Hz)`]
+      : [];
 
     return {
       mode: sttStatus === 'transcribed' ? 'stt' : 'transcript',
@@ -283,7 +312,7 @@ export async function analyzeUploadedRecording(
             : classification === 'Inconclusive'
               ? 'Warning'
               : 'Verified',
-        anomalies: [...active.explanations, ...baseAnomalies].slice(0, 6),
+        anomalies: [...vpAnomaly, ...active.explanations, ...baseAnomalies].slice(0, 6),
         summary: `${
           sttStatus === 'transcribed'
             ? `Extracted speech using ${apiResult?.sttEngine} and analyzed spoken content.`
@@ -309,12 +338,17 @@ export async function analyzeUploadedRecording(
             detail: `${score}/100 (${active.riskLevel})`,
           },
           {
-            label: 'Amounts / Entities',
-            status: active.extractedEntities.amounts.length > 0 ? 'warn' : 'pass',
-            detail:
-              active.extractedEntities.amounts.length > 0
-                ? active.extractedEntities.amounts.join(', ')
-                : 'None extracted',
+            label: 'Voiceprint Match',
+            status: bestMatch
+              ? bestMatch.matchScore >= 72
+                ? 'pass'
+                : bestMatch.matchScore >= 48
+                  ? 'warn'
+                  : 'fail'
+              : 'warn',
+            detail: bestMatch
+              ? `${bestMatch.name}: ${bestMatch.matchScore}%`
+              : 'No voices enrolled',
           },
         ],
         audioUrl,
@@ -323,6 +357,9 @@ export async function analyzeUploadedRecording(
         matchedPhrases: matched.slice(0, 12),
         extractedAmounts: active.extractedEntities.amounts,
         nlpRiskScore: score,
+        voiceprintMatches,
+        incomingF0Hz,
+        incomingCentroidHz,
       },
     };
   }
@@ -383,6 +420,9 @@ export async function analyzeUploadedRecording(
       matchedPhrases: [],
       extractedAmounts: [],
       nlpRiskScore: 0,
+      voiceprintMatches,
+      incomingF0Hz,
+      incomingCentroidHz,
     },
   };
 }

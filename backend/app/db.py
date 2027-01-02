@@ -33,8 +33,18 @@ def display_timestamp() -> str:
 
 
 def _build_seed_data() -> dict[str, list[dict[str, Any]]]:
-    """Rich, realistic synthetic Indian voice-fraud dataset for instant exploration."""
-    evidence = [
+    """Start completely clean with zero demo/fake pre-seeded records."""
+    return {
+        "evidence": [],
+        "incidents": [],
+        "watchlist": [],
+        "conversations": [],
+        "assessments": [],
+    }
+
+
+def _unused_removed_seed_marker() -> dict[str, list[dict[str, Any]]]:
+    evidence: list[dict[str, Any]] = [
         {
             "id": "EV-2026-8841",
             "fileName": "cfo_wire_request_dec30.wav",

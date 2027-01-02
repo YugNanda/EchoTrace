@@ -30,6 +30,9 @@ export interface VoiceAnalysisRecord {
   matchedPhrases?: string[];
   extractedAmounts?: string[];
   nlpRiskScore?: number;
+  voiceprintMatches?: import('@/lib/voiceprint').VoiceprintMatchResult[];
+  incomingF0Hz?: number;
+  incomingCentroidHz?: number;
 }
 
 export interface RiskTimelinePoint {

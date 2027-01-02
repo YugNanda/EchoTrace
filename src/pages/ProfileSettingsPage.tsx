@@ -11,7 +11,6 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
 import { ROUTES } from '@/constants';
-import { MOCK_AUDIT_ENTRIES, MOCK_SESSION_DEVICES } from '@/data/mockPhase1';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/useToast';
 import type { SessionDevice } from '@/types';
@@ -25,7 +24,18 @@ export function ProfileSettingsPage() {
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [role, setRole] = useState(user?.role ?? '');
   const [organization, setOrganization] = useState(user?.organization ?? '');
-  const [devices, setDevices] = useState<SessionDevice[]>(MOCK_SESSION_DEVICES);
+  const [devices, setDevices] = useState<SessionDevice[]>(() => [
+    {
+      id: 'current-browser',
+      device: 'Current Browser Session',
+      browser: typeof navigator !== 'undefined' ? navigator.userAgent.split(' ').slice(-1)[0] || 'Browser' : 'Browser',
+      location: 'Active Session',
+      ipMasked: 'Local',
+      lastActive: 'Active now',
+      current: true,
+      status: 'Trusted',
+    },
+  ]);
   const [deviceToRevoke, setDeviceToRevoke] = useState<SessionDevice | null>(null);
 
   if (!user) return null;
@@ -263,19 +273,15 @@ export function ProfileSettingsPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[480px] text-left text-[12px]">
                 <tbody className="divide-y divide-et-border">
-                  {MOCK_AUDIT_ENTRIES.map((entry) => (
-                    <tr key={entry.id}>
-                      <td className="px-4 py-2.5 text-et-text">{entry.event}</td>
-                      <td className="px-3 py-2.5 font-mono text-[10.5px] text-et-text-muted tabular">
-                        {entry.timestamp}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        <Badge tone={entry.status === 'Verified' ? 'success' : 'neutral'}>
-                          {entry.status}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
+                  <tr>
+                    <td className="px-4 py-2.5 text-et-text">Current session active</td>
+                    <td className="px-3 py-2.5 font-mono text-[10.5px] text-et-text-muted tabular">
+                      {user.lastLogin}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Badge tone="success">Verified</Badge>
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </div>

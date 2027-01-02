@@ -103,10 +103,10 @@ export function SignupPage() {
 
       pushToast({
         variant: 'success',
-        title: outcome.mode === 'live' ? 'Account created (Live API)' : 'Demo account created',
-        description: 'Welcome to EchoTrace Security Overview.',
+        title: outcome.mode === 'live' ? 'Account created (Live API)' : 'Account created',
+        description: 'Enroll up to 5 trusted voices in your Voiceprint Vault.',
       });
-      navigate(ROUTES.overview, { replace: true });
+      navigate(ROUTES.voiceprintVault, { replace: true });
     };
 
     if (reducedMotion) {

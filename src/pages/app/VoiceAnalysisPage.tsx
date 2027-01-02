@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,15 +18,19 @@ import { AppLayout } from '@/layouts/AppLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { PulseWaveform } from '@/components/ui/PulseWaveform';
-import { RECENT_VOICE_ANALYSES } from '@/data/mockPhase2';
+import { ROUTES } from '@/constants';
+import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/useToast';
 import {
   analyzeUploadedRecording,
   classifyFromTranscript,
   formatAudioTime,
 } from '@/lib/audioAnalyzer';
+import { loadUserAnalyses, saveUserAnalyses } from '@/lib/userStore';
+import { loadVoiceprints } from '@/lib/voiceprint';
 import type { VoiceAnalysisRecord } from '@/types/phase2';
 import { cn } from '@/lib/utils';
 
@@ -59,21 +63,29 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionInstance) | nul
 
 export function VoiceAnalysisPage() {
   const location = useLocation();
+  const { user } = useAuth();
   const { pushToast } = useToast();
+  const userEmail = user?.email ?? 'anonymous';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const createdUrlsRef = useRef<string[]>([]);
 
+  const initialList = loadUserAnalyses(userEmail);
   const initialId = (location.state as { selectedId?: string } | null)?.selectedId;
   const initialRecord =
-    RECENT_VOICE_ANALYSES.find((r) => r.id === initialId) ?? RECENT_VOICE_ANALYSES[0];
+    initialList.find((r) => r.id === initialId) ?? initialList[0] ?? null;
 
-  const [selected, setSelected] = useState<VoiceAnalysisRecord>(initialRecord);
-  const [samples, setSamples] = useState<VoiceAnalysisRecord[]>(RECENT_VOICE_ANALYSES);
+  const [selected, setSelected] = useState<VoiceAnalysisRecord | null>(initialRecord);
+  const [samples, setSamples] = useState<VoiceAnalysisRecord[]>(initialList);
+  const [voiceprints, setVoiceprints] = useState(() => loadVoiceprints(userEmail));
   const [uploadTranscript, setUploadTranscript] = useState('');
   const [sttLang, setSttLang] = useState<'hi-IN' | 'en-IN'>('hi-IN');
   const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    setVoiceprints(loadVoiceprints(userEmail));
+  }, [userEmail]);
 
   // Real playback state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -106,12 +118,12 @@ export function VoiceAnalysisPage() {
     setCurrentTime(0);
     setDurationSec(0);
     setMockProgress(0);
-    setLiveTranscript(selected.transcript ?? '');
-  }, [selected.id]);
+    setLiveTranscript(selected?.transcript ?? '');
+  }, [selected?.id]);
 
   // Fallback progress animation ONLY for built-in sample clips without real audioUrl
   useEffect(() => {
-    if (selected.audioUrl || !isPlaying) return;
+    if (!selected || selected.audioUrl || !isPlaying) return;
     const timer = window.setInterval(() => {
       setMockProgress((prev) => {
         if (prev >= 100) {
@@ -122,9 +134,10 @@ export function VoiceAnalysisPage() {
       });
     }, 200);
     return () => window.clearInterval(timer);
-  }, [isPlaying, selected.audioUrl]);
+  }, [isPlaying, selected]);
 
   const togglePlayback = async () => {
+    if (!selected) return;
     if (selected.audioUrl && audioRef.current) {
       if (isPlaying) {
         audioRef.current.pause();
@@ -147,7 +160,7 @@ export function VoiceAnalysisPage() {
   };
 
   const resetPlayback = () => {
-    if (selected.audioUrl && audioRef.current) {
+    if (selected?.audioUrl && audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
@@ -157,7 +170,7 @@ export function VoiceAnalysisPage() {
   };
 
   const handleSeek = (percent: number) => {
-    if (selected.audioUrl && audioRef.current && durationSec > 0) {
+    if (selected?.audioUrl && audioRef.current && durationSec > 0) {
       const nextTime = (percent / 100) * durationSec;
       audioRef.current.currentTime = nextTime;
       setCurrentTime(nextTime);
@@ -189,13 +202,24 @@ export function VoiceAnalysisPage() {
 
     try {
       const langParam = sttLang === 'hi-IN' ? 'hi' : 'en';
-      const { record, mode } = await analyzeUploadedRecording(file, uploadTranscript, langParam);
+      const enrolled = loadVoiceprints(userEmail);
+      setVoiceprints(enrolled);
+      const { record, mode } = await analyzeUploadedRecording(
+        file,
+        uploadTranscript,
+        langParam,
+        enrolled
+      );
       if (record.audioUrl) createdUrlsRef.current.push(record.audioUrl);
 
       setAnalysisStep(3);
       window.setTimeout(() => {
         setSelected(record);
-        setSamples((prev) => [record, ...prev.slice(0, 7)]);
+        setSamples((prev) => {
+          const next = [record, ...prev.filter((r) => r.id !== record.id)].slice(0, 15);
+          saveUserAnalyses(userEmail, next);
+          return next;
+        });
         setLiveTranscript(record.transcript ?? '');
         setAnalysisStep(ANALYSIS_STEPS.length);
         setIsAnalyzing(false);
@@ -231,6 +255,7 @@ export function VoiceAnalysisPage() {
   };
 
   const handleReclassifyText = (textOverride?: string) => {
+    if (!selected) return;
     const text = (textOverride ?? liveTranscript).trim();
     if (!text) {
       pushToast({
@@ -243,7 +268,11 @@ export function VoiceAnalysisPage() {
 
     const updated = classifyFromTranscript(selected, text, isListening ? 'live_mic' : 'manual');
     setSelected(updated);
-    setSamples((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setSamples((prev) => {
+      const next = prev.map((item) => (item.id === updated.id ? updated : item));
+      saveUserAnalyses(userEmail, next);
+      return next;
+    });
     pushToast({
       variant:
         updated.classification === 'Potentially Synthetic'
@@ -285,10 +314,14 @@ export function VoiceAnalysisPage() {
       }
       const cleaned = combined.trim();
       setLiveTranscript(cleaned);
-      if (cleaned.length >= 6) {
+      if (cleaned.length >= 6 && selected) {
         const updated = classifyFromTranscript(selected, cleaned, 'live_mic');
         setSelected(updated);
-        setSamples((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+        setSamples((prev) => {
+          const next = prev.map((item) => (item.id === updated.id ? updated : item));
+          saveUserAnalyses(userEmail, next);
+          return next;
+        });
       }
     };
 
@@ -330,23 +363,23 @@ export function VoiceAnalysisPage() {
     e.target.value = '';
   };
 
-  const progressPct = selected.audioUrl
+  const progressPct = selected?.audioUrl
     ? durationSec > 0
       ? Math.min(100, (currentTime / durationSec) * 100)
       : 0
     : mockProgress;
 
   const tone =
-    selected.classification === 'Potentially Synthetic'
+    selected?.classification === 'Potentially Synthetic'
       ? 'critical'
-      : selected.classification === 'Inconclusive'
+      : selected?.classification === 'Inconclusive'
         ? 'warning'
         : 'success';
 
   const waveVariant =
-    selected.classification === 'Potentially Synthetic'
+    selected?.classification === 'Potentially Synthetic'
       ? 'alert'
-      : selected.classification === 'Inconclusive'
+      : selected?.classification === 'Inconclusive'
         ? 'caution'
         : 'nominal';
 
@@ -354,7 +387,7 @@ export function VoiceAnalysisPage() {
     <AppLayout title="Voice Analysis" breadcrumb="Real-Time Audio & Speech">
       <div className="space-y-5">
         {/* Hidden real HTML5 audio player bound to uploaded recording */}
-        {selected.audioUrl && (
+        {selected?.audioUrl && (
           <audio
             ref={audioRef}
             src={selected.audioUrl}
@@ -479,8 +512,13 @@ export function VoiceAnalysisPage() {
                 <h2 className="text-[13.5px] font-semibold text-et-text">Recordings Queue</h2>
               </CardHeader>
               <div className="divide-y divide-et-border">
-                {samples.map((rec) => {
-                  const active = rec.id === selected.id;
+                {samples.length === 0 ? (
+                  <p className="px-4 py-6 text-center text-[12px] text-et-text-muted">
+                    No recordings analyzed yet. Upload a call recording above to begin.
+                  </p>
+                ) : (
+                  samples.map((rec) => {
+                  const active = rec.id === selected?.id;
                   return (
                     <button
                       key={rec.id}
@@ -521,13 +559,31 @@ export function VoiceAnalysisPage() {
                       </Badge>
                     </button>
                   );
-                })}
+                }))}
               </div>
             </Card>
           </div>
 
           {/* Right: Real Audio Player + Live Transcript + Results */}
           <div className="space-y-4 lg:col-span-7">
+            {!selected ? (
+              <Card className="p-8">
+                <EmptyState
+                  icon={<FileAudio className="h-5 w-5" aria-hidden="true" />}
+                  title="Ready for real-time audio analysis"
+                  description="Upload a real call recording on the left to play it back, extract Hindi / Hinglish / English speech via Gemini Cloud STT, check scam phrases, and compare its frequency against your enrolled Voiceprint Vault."
+                  action={
+                    voiceprints.length === 0 ? (
+                      <Link to={ROUTES.voiceprintVault}>
+                        <Button variant="secondary" size="sm">
+                          Enroll Trusted Voices First ({voiceprints.length}/5)
+                        </Button>
+                      </Link>
+                    ) : undefined
+                  }
+                />
+              </Card>
+            ) : (
             <Card>
               <CardHeader className="px-4 py-3">
                 <div className="min-w-0">
@@ -693,6 +749,60 @@ export function VoiceAnalysisPage() {
                   </div>
                 </div>
 
+                {/* Trusted Voice Frequency Match Card */}
+                <div className="rounded-md border border-et-border bg-et-secondary p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
+                      Trusted Voiceprint Frequency Match ({voiceprints.length}/5 enrolled)
+                    </p>
+                    <Link
+                      to={ROUTES.voiceprintVault}
+                      className="text-[11px] font-medium text-et-cyan hover:underline"
+                    >
+                      Manage Vault
+                    </Link>
+                  </div>
+
+                  {!selected.voiceprintMatches || selected.voiceprintMatches.length === 0 ? (
+                    <p className="mt-2 text-[12px] text-et-text-secondary">
+                      {voiceprints.length === 0
+                        ? 'Enroll audio samples of parents or frequent contacts in Voiceprint Vault to get real-time pitch & frequency matching on every call.'
+                        : 'Re-upload this audio file to compare its pitch & 12-band spectrum against your enrolled trusted voices.'}
+                    </p>
+                  ) : (
+                    <div className="mt-2.5 space-y-2">
+                      {selected.voiceprintMatches.slice(0, 3).map((m) => (
+                        <div
+                          key={m.voiceprintId}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-et-border bg-et-bg px-3 py-2 text-[12px]"
+                        >
+                          <div>
+                            <p className="font-medium text-et-text">
+                              {m.name}{' '}
+                              <span className="text-[11px] text-et-text-muted">
+                                ({m.relationship})
+                              </span>
+                            </p>
+                            <p className="font-mono text-[10.5px] text-et-text-muted tabular">
+                              Enrolled F0: {m.enrolledF0} Hz · Call F0: {m.incomingF0} Hz (Δ
+                              {m.pitchDeltaHz > 0 ? '+' : ''}
+                              {m.pitchDeltaHz} Hz)
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge tone={m.tone} dot>
+                              {m.matchScore}% · {m.verdict}
+                            </Badge>
+                          </div>
+                        </div>
+                      ))}
+                      <p className="text-[10.5px] text-et-text-muted">
+                        Auxiliary signal only — phone codecs, noise, or illness can shift pitch.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
                 {/* Result KPIs */}
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   <div className="rounded-md border border-et-border bg-et-secondary p-3">
@@ -807,6 +917,7 @@ export function VoiceAnalysisPage() {
                 </div>
               </CardBody>
             </Card>
+            )}
           </div>
         </div>
       </div>

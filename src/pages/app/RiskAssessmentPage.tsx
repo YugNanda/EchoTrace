@@ -40,19 +40,17 @@ export function RiskAssessmentPage() {
   const location = useLocation();
   const prefill = (location.state as PrefillState | null) ?? null;
 
-  const [amount, setAmount] = useState(prefill?.amountINR || '250000');
-  const [recipient, setRecipient] = useState(prefill?.recipient || 'Unverified Escrow Desk');
+  const [amount, setAmount] = useState(prefill?.amountINR || '');
+  const [recipient, setRecipient] = useState(prefill?.recipient || '');
   const [relationship, setRelationship] = useState('Unknown');
-  const [urgency, setUrgency] = useState('Immediate (< 30 mins)');
+  const [urgency, setUrgency] = useState('Normal (No rush)');
   const [verifiedOutOfBand, setVerifiedOutOfBand] = useState(false);
-  const [selectedFlags, setSelectedFlags] = useState<string[]>(
-    prefill?.selectedFlags ?? ['secrecy', 'new-bank']
-  );
-  const [payeeUpiId, setPayeeUpiId] = useState(prefill?.payeeUpiId ?? 'escrow.desk88@okaxis');
-  const [payeePhone, setPayeePhone] = useState(prefill?.payeePhone ?? '+91 9820411811');
+  const [selectedFlags, setSelectedFlags] = useState<string[]>(prefill?.selectedFlags ?? []);
+  const [payeeUpiId, setPayeeUpiId] = useState(prefill?.payeeUpiId ?? '');
+  const [payeePhone, setPayeePhone] = useState(prefill?.payeePhone ?? '');
   const [payeeBankAccount, setPayeeBankAccount] = useState(prefill?.payeeBankAccount ?? '');
   const [conversationRiskScore, setConversationRiskScore] = useState<string>(
-    prefill?.conversationRiskScore !== undefined ? String(prefill.conversationRiskScore) : '72'
+    prefill?.conversationRiskScore !== undefined ? String(prefill.conversationRiskScore) : ''
   );
 
   const [online, setOnline] = useState(true);

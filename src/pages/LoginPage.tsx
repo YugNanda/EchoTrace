@@ -17,7 +17,6 @@ import { AuthLayout } from '@/components/auth/AuthLayout';
 import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { DEFAULT_DEMO_USER } from '@/data/mockPhase1';
 import { ApiClientError, authApi } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -50,9 +49,9 @@ export function LoginPage() {
   const { pushToast } = useToast();
   const reducedMotion = useReducedMotion();
 
-  // Sign-in state
-  const [email, setEmail] = useState(DEFAULT_DEMO_USER.email);
-  const [password, setPassword] = useState('EchoTrace#2026');
+  // Sign-in state (clean blank inputs — no demo credentials pre-filled)
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isScrambling, setIsScrambling] = useState(false);
@@ -337,8 +336,7 @@ export function LoginPage() {
                 Sign in to EchoTrace
               </h2>
               <p className="mt-1 text-[13px] text-et-text-secondary">
-                Demo credentials are pre-filled. Clicking Sign In scrambles inline and opens the
-                dashboard.
+                Sign in with your account email and password to access your private workspace.
               </p>
             </div>
 

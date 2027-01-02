@@ -11,7 +11,6 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
-import { INITIAL_EVIDENCE_ITEMS, INITIAL_INCIDENTS } from '@/data/mockPhase3';
 import { useToast } from '@/hooks/useToast';
 import { riskApi } from '@/lib/riskApi';
 import type { ApiEvidenceItem, ApiIncidentRecord } from '@/types/riskIntel';
@@ -80,12 +79,6 @@ export function IncidentReportsPage() {
     } catch (err) {
       setOnline(false);
       setApiError(err instanceof Error ? err.message : 'Backend unavailable');
-      setIncidents((prev) => (prev.length ? prev : (INITIAL_INCIDENTS as ApiIncidentRecord[])));
-      setEvidenceList((prev) =>
-        prev.length
-          ? prev
-          : INITIAL_EVIDENCE_ITEMS.map((e) => ({ ...e, sha256: e.sha256Mock.replace(/·/g, '') }))
-      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

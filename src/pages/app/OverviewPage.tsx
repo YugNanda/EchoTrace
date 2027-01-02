@@ -25,18 +25,14 @@ import { BackendStatusBanner } from '@/components/ui/BackendStatusBanner';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { ROUTES } from '@/constants';
-import {
-  OVERVIEW_KPIS,
-  RECENT_ALERTS,
-  RECENT_VOICE_ANALYSES,
-  RISK_TIMELINE_DATA,
-  THREAT_DISTRIBUTION_DATA,
-} from '@/data/mockPhase2';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/hooks/useTheme';
 import { riskApi } from '@/lib/riskApi';
+import { loadUserAnalyses } from '@/lib/userStore';
+import { loadVoiceprints } from '@/lib/voiceprint';
 import type { OverviewResponse } from '@/types/riskIntel';
 import { cn } from '@/lib/utils';
 
@@ -72,9 +68,71 @@ export function OverviewPage() {
     void loadOverview();
   }, [loadOverview]);
 
-  const kpis = live?.kpis ?? OVERVIEW_KPIS;
-  const threatData = live?.threatDistribution ?? THREAT_DISTRIBUTION_DATA;
-  const alerts = live?.recentAlerts ?? RECENT_ALERTS;
+  const userEmail = user?.email ?? '';
+  const userAnalyses = loadUserAnalyses(userEmail);
+  const userVoiceprints = loadVoiceprints(userEmail);
+  const highRiskLocal = userAnalyses.filter((r) => r.syntheticProbability >= 55);
+
+  const kpis = [
+    {
+      id: 'total-analyses' as const,
+      label: 'Voice Analyses',
+      value: String(userAnalyses.length),
+      change: 'Live',
+      trend: 'up' as const,
+      period: 'recorded by your account',
+      info: 'Actual count of call recordings you uploaded and analyzed in Voice Analysis.',
+    },
+    {
+      id: 'threats-detected' as const,
+      label: 'High-Risk Calls',
+      value: String(highRiskLocal.length),
+      change: highRiskLocal.length > 0 ? 'Flagged' : 'Clean',
+      trend: highRiskLocal.length > 0 ? ('up' as const) : ('down' as const),
+      period: 'score ≥ 55/100',
+      info: 'Uploaded calls crossing the elevated fraud probability threshold.',
+    },
+    {
+      id: 'high-risk' as const,
+      label: 'Trusted Voiceprints',
+      value: `${userVoiceprints.length} / 5`,
+      change: userVoiceprints.length > 0 ? 'Enrolled' : 'Empty',
+      trend: 'up' as const,
+      period: 'parents / key contacts',
+      info: 'Enrolled acoustic frequency profiles used for real-time voice mismatch checks.',
+    },
+    {
+      id: 'protected-tx' as const,
+      label: 'Cloud STT Engine',
+      value: online ? 'Active' : 'Local',
+      change: online ? 'Gemini' : 'Fallback',
+      trend: 'up' as const,
+      period: 'Hindi / Hinglish / English',
+      info: 'Indicates live connection to EchoTrace FastAPI NLP & Gemini Speech-to-Text.',
+    },
+  ];
+
+  const threatData = live?.threatDistribution ?? [];
+  const alerts =
+    live?.recentAlerts && live.recentAlerts.length > 0
+      ? live.recentAlerts
+      : highRiskLocal.slice(0, 4).map((rec) => ({
+          id: rec.id,
+          title: rec.title,
+          detail: `Risk score ${rec.syntheticProbability.toFixed(0)}/100 (${rec.classification})`,
+          time: rec.date,
+          severity: 'critical' as const,
+          module: 'Voice Analysis',
+        }));
+
+  const timelineData = userAnalyses
+    .slice(0, 7)
+    .reverse()
+    .map((rec, idx) => ({
+      day: `#${idx + 1}`,
+      analyses: 1,
+      flagged: rec.syntheticProbability >= 55 ? 1 : 0,
+    }));
 
   const chartColors =
     theme === 'catppuccin-latte'
@@ -176,11 +234,22 @@ export function OverviewPage() {
               <span className="font-mono text-[10.5px] text-et-text-muted">Last 14 days</span>
             </CardHeader>
             <CardBody className="h-[250px] p-4">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={RISK_TIMELINE_DATA}
-                  margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
-                >
+              {timelineData.length === 0 ? (
+                <EmptyState
+                  title="No analyses recorded yet"
+                  description="Upload a call recording in Voice Analysis to populate your real-time risk timeline."
+                  action={
+                    <Link to={ROUTES.voiceAnalysis}>
+                      <Button variant="primary" size="sm">Analyze Recording</Button>
+                    </Link>
+                  }
+                />
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={timelineData}
+                    margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+                  >
                   <defs>
                     <linearGradient id="etAnalysesFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor={chartColors.cyan} stopOpacity={0.22} />
@@ -228,6 +297,7 @@ export function OverviewPage() {
                   />
                 </AreaChart>
               </ResponsiveContainer>
+              )}
             </CardBody>
           </Card>
 
@@ -246,7 +316,13 @@ export function OverviewPage() {
               </span>
             </CardHeader>
             <CardBody className="h-[250px] p-4">
-              <ResponsiveContainer width="100%" height="100%">
+              {threatData.length === 0 ? (
+                <EmptyState
+                  title="No threats reported yet"
+                  description="Flagged incidents filed in Incident Reports will automatically group here."
+                />
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={threatData}
                   layout="vertical"
@@ -295,6 +371,7 @@ export function OverviewPage() {
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
+              )}
             </CardBody>
           </Card>
         </section>
@@ -341,7 +418,27 @@ export function OverviewPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-et-border">
-                  {RECENT_VOICE_ANALYSES.map((rec) => (
+                  {userAnalyses.length === 0 ? (
+                    <tr>
+                      <td colSpan={4}>
+                        <EmptyState
+                          title="Your analysis history is clean"
+                          description="Enroll up to 5 trusted voices in Voiceprint Vault, then upload any suspicious call to analyze it here."
+                          action={
+                            <div className="flex flex-wrap justify-center gap-2">
+                              <Link to={ROUTES.voiceprintVault}>
+                                <Button variant="secondary" size="sm">Voiceprint Vault</Button>
+                              </Link>
+                              <Link to={ROUTES.voiceAnalysis}>
+                                <Button variant="primary" size="sm">Upload Recording</Button>
+                              </Link>
+                            </div>
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    userAnalyses.slice(0, 6).map((rec) => (
                     <tr
                       key={rec.id}
                       onClick={() =>
@@ -376,7 +473,8 @@ export function OverviewPage() {
                         {rec.date}
                       </td>
                     </tr>
-                  ))}
+                  ))
+                  )}
                 </tbody>
               </table>
             </div>

@@ -8,18 +8,23 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
-import {
-  INITIAL_TRUSTED_CONTACTS,
-  INITIAL_VERIFICATION_HISTORY,
-} from '@/data/mockPhase2';
+import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/useToast';
+import {
+  loadUserContacts,
+  loadUserVerifyHistory,
+  saveUserContacts,
+  saveUserVerifyHistory,
+} from '@/lib/userStore';
 import type { TrustedContact, VerificationHistoryEntry } from '@/types/phase2';
 
 export function IdentityVerificationPage() {
+  const { user } = useAuth();
   const { pushToast } = useToast();
-  const [contacts, setContacts] = useState<TrustedContact[]>(INITIAL_TRUSTED_CONTACTS);
-  const [history, setHistory] = useState<VerificationHistoryEntry[]>(
-    INITIAL_VERIFICATION_HISTORY
+  const emailKey = user?.email ?? 'anonymous';
+  const [contacts, setContacts] = useState<TrustedContact[]>(() => loadUserContacts(emailKey));
+  const [history, setHistory] = useState<VerificationHistoryEntry[]>(() =>
+    loadUserVerifyHistory(emailKey)
   );
   const [query, setQuery] = useState('');
   const [addOpen, setAddOpen] = useState(false);
@@ -65,7 +70,11 @@ export function IdentityVerificationPage() {
       verificationMethod: 'Out-of-Band Callback',
     };
 
-    setContacts((prev) => [created, ...prev]);
+    setContacts((prev) => {
+      const next = [created, ...prev];
+      saveUserContacts(emailKey, next);
+      return next;
+    });
     setNewName('');
     setNewPhone('');
     setNewEmail('');
@@ -79,28 +88,34 @@ export function IdentityVerificationPage() {
 
   const completeVerification = () => {
     if (!verifyingContact) return;
-    setContacts((prev) =>
-      prev.map((c) =>
+    setContacts((prev) => {
+      const next = prev.map((c) =>
         c.id === verifyingContact.id
           ? {
               ...c,
-              status: 'Verified',
+              status: 'Verified' as const,
               safePhraseSet: true,
-              lastVerified: 'Just now (mock)',
+              lastVerified: 'Just now',
             }
           : c
-      )
-    );
-    setHistory((prev) => [
-      {
-        id: `vh-${Date.now()}`,
-        contactName: verifyingContact.name,
-        method: 'Out-of-Band Callback & Safe-Phrase',
-        outcome: 'Passed',
-        timestamp: 'Just now',
-      },
-      ...prev,
-    ]);
+      );
+      saveUserContacts(emailKey, next);
+      return next;
+    });
+    setHistory((prev) => {
+      const next = [
+        {
+          id: `vh-${Date.now()}`,
+          contactName: verifyingContact.name,
+          method: 'Out-of-Band Callback & Safe-Phrase',
+          outcome: 'Passed' as const,
+          timestamp: 'Just now',
+        },
+        ...prev,
+      ];
+      saveUserVerifyHistory(emailKey, next);
+      return next;
+    });
     pushToast({
       variant: 'success',
       title: 'Identity verified (mock)',

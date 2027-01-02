@@ -10,11 +10,11 @@ export const ROUTES = {
   login: '/login',
   signup: '/signup',
   overview: '/app/overview',
+  voiceprintVault: '/app/voiceprint-vault',
   voiceAnalysis: '/app/voice-analysis',
   liveProtection: '/app/live-protection',
   identityVerification: '/app/identity-verification',
   riskAssessment: '/app/risk-assessment',
-  evidenceVault: '/app/evidence-vault',
   incidentReports: '/app/incident-reports',
   cyberCell: '/app/cyber-cell',
   emergencySupport: '/app/emergency-support',
@@ -31,6 +31,7 @@ export const LANDING_NAV_ITEMS = [
 
 export const APP_NAV_ITEMS = [
   { id: 'overview', label: 'Overview', path: ROUTES.overview, icon: 'LayoutDashboard' },
+  { id: 'voiceprint-vault', label: 'Voiceprint Vault', path: ROUTES.voiceprintVault, icon: 'Fingerprint' },
   { id: 'voice-analysis', label: 'Voice Analysis', path: ROUTES.voiceAnalysis, icon: 'AudioWaveform' },
   { id: 'live-protection', label: 'Conversation Risk', path: ROUTES.liveProtection, icon: 'Radio' },
   {
@@ -40,7 +41,6 @@ export const APP_NAV_ITEMS = [
     icon: 'UserCheck',
   },
   { id: 'risk-assessment', label: 'Risk Assessment', path: ROUTES.riskAssessment, icon: 'ShieldAlert' },
-  { id: 'evidence-vault', label: 'Evidence Vault', path: ROUTES.evidenceVault, icon: 'Archive' },
   { id: 'incident-reports', label: 'Incident Reports', path: ROUTES.incidentReports, icon: 'FileWarning' },
   { id: 'cyber-cell', label: 'Cyber Cell Ops', path: ROUTES.cyberCell, icon: 'Network' },
   { id: 'emergency-support', label: 'Emergency (1930)', path: ROUTES.emergencySupport, icon: 'PhoneCall' },
@@ -49,11 +49,11 @@ export const APP_NAV_ITEMS = [
 
 export const PHASE_2_MODULES = [
   { id: 'overview', label: 'Overview', phase: 'Active' },
+  { id: 'voiceprint-vault', label: 'Voiceprint Vault', phase: 'Active' },
   { id: 'voice-analysis', label: 'Voice Analysis', phase: 'Active' },
-  { id: 'live-protection', label: 'Live Protection', phase: 'Active' },
+  { id: 'live-protection', label: 'Conversation Risk', phase: 'Active' },
   { id: 'identity-verification', label: 'Identity Verification', phase: 'Active' },
   { id: 'risk-assessment', label: 'Risk Assessment', phase: 'Active' },
-  { id: 'evidence-vault', label: 'Evidence Vault', phase: 'Active' },
   { id: 'incident-reports', label: 'Incident Reports', phase: 'Active' },
   { id: 'cyber-cell', label: 'Cyber Cell Ops', phase: 'Active' },
   { id: 'emergency-support', label: 'Emergency (1930)', phase: 'Active' },

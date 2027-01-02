@@ -16,8 +16,6 @@ import { LiveProtectionPage } from '@/pages/app/LiveProtectionPage';
 import { IdentityVerificationPage } from '@/pages/app/IdentityVerificationPage';
 import { RiskAssessmentPage } from '@/pages/app/RiskAssessmentPage';
 import { VoiceprintVaultPage } from '@/pages/app/VoiceprintVaultPage';
-import { IncidentReportsPage } from '@/pages/app/IncidentReportsPage';
-import { CyberCellPage } from '@/pages/app/CyberCellPage';
 import { EmergencySupportPage } from '@/pages/app/EmergencySupportPage';
 import { ROUTES } from '@/constants';
 
@@ -136,23 +134,11 @@ function AnimatedRoutes() {
         />
         <Route
           path={ROUTES.incidentReports}
-          element={
-            <ProtectedRoute>
-              <PageTransition>
-                <IncidentReportsPage />
-              </PageTransition>
-            </ProtectedRoute>
-          }
+          element={<Navigate to={ROUTES.overview} replace />}
         />
         <Route
           path={ROUTES.cyberCell}
-          element={
-            <ProtectedRoute>
-              <PageTransition>
-                <CyberCellPage />
-              </PageTransition>
-            </ProtectedRoute>
-          }
+          element={<Navigate to={ROUTES.overview} replace />}
         />
         <Route
           path={ROUTES.emergencySupport}

@@ -398,13 +398,13 @@ export function OverviewPage() {
                     {t.overview.nlpEngine}
                   </Button>
                 </Link>
-                <Link to={ROUTES.cyberCell}>
+                <Link to={ROUTES.voiceAnalysis}>
                   <Button
                     variant="ghost"
                     size="sm"
                     rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
                   >
-                    {t.overview.cyberCell}
+                    {t.nav.voiceAnalysis}
                   </Button>
                 </Link>
               </div>

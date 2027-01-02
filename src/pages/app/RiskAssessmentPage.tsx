@@ -26,9 +26,20 @@ interface PrefillState {
   selectedFlags?: string[];
 }
 
+const PAYMENT_REASON_OPTIONS: { id: string; label: string; riskScore: number }[] = [
+  { id: 'routine_bill', label: 'Routine purchase / bill', riskScore: 0 },
+  { id: 'rent_family', label: 'Rent / family support', riskScore: 5 },
+  { id: 'vendor_invoice', label: 'Business invoice / vendor', riskScore: 10 },
+  { id: 'refund_offer', label: 'Refund / cashback / job offer', riskScore: 55 },
+  { id: 'medical_emergency', label: 'Hospital / accident emergency', riskScore: 62 },
+  { id: 'kyc_unblock', label: 'KYC / account unblock / OTP', riskScore: 78 },
+  { id: 'parcel_customs', label: 'Parcel / customs / fine release', riskScore: 85 },
+  { id: 'police_legal', label: 'Police / CBI / cyber / legal threat', riskScore: 92 },
+];
+
 const BREAKDOWN_LABELS: { key: keyof RiskAssessResponse['breakdown']; label: string }[] = [
-  { key: 'watchlistMatch', label: 'Cyber Cell Watchlist Hit' },
-  { key: 'conversationNlp', label: 'Conversation NLP Risk' },
+  { key: 'watchlistMatch', label: 'Reported Scam Watchlist Hit' },
+  { key: 'conversationNlp', label: 'Payment Reason & Context' },
   { key: 'coercionIndicators', label: 'Coercion Indicators' },
   { key: 'amountExposure', label: 'Amount Exposure' },
   { key: 'relationshipRisk', label: 'Recipient Relationship' },
@@ -51,8 +62,9 @@ export function RiskAssessmentPage() {
   const [payeeUpiId, setPayeeUpiId] = useState(prefill?.payeeUpiId ?? '');
   const [payeePhone, setPayeePhone] = useState(prefill?.payeePhone ?? '');
   const [payeeBankAccount, setPayeeBankAccount] = useState(prefill?.payeeBankAccount ?? '');
-  const [conversationRiskScore, setConversationRiskScore] = useState<string>(
-    prefill?.conversationRiskScore !== undefined ? String(prefill.conversationRiskScore) : ''
+  const [paymentReason, setPaymentReason] = useState('routine_bill');
+  const [linkedConversationScore, setLinkedConversationScore] = useState<number | null>(
+    prefill?.conversationRiskScore !== undefined ? prefill.conversationRiskScore : null
   );
 
   const [online, setOnline] = useState(true);
@@ -68,6 +80,11 @@ export function RiskAssessmentPage() {
     );
   };
 
+  const reasonRiskScore =
+    PAYMENT_REASON_OPTIONS.find((opt) => opt.id === paymentReason)?.riskScore ?? 0;
+  const effectiveConversationScore =
+    linkedConversationScore !== null ? linkedConversationScore : reasonRiskScore;
+
   const runAssessment = useCallback(
     async (notify = false) => {
       setLoading(true);
@@ -79,9 +96,7 @@ export function RiskAssessmentPage() {
           urgency,
           verifiedOutOfBand,
           selectedFlags,
-          conversationRiskScore: conversationRiskScore.trim()
-            ? Math.min(100, Math.max(0, Number(conversationRiskScore) || 0))
-            : null,
+          conversationRiskScore: effectiveConversationScore > 0 ? effectiveConversationScore : null,
           payeePhone: payeePhone.trim() || undefined,
           payeeUpiId: payeeUpiId.trim() || undefined,
           payeeBankAccount: payeeBankAccount.trim() || undefined,
@@ -120,7 +135,7 @@ export function RiskAssessmentPage() {
       urgency,
       verifiedOutOfBand,
       selectedFlags,
-      conversationRiskScore,
+      effectiveConversationScore,
       payeePhone,
       payeeUpiId,
       payeeBankAccount,
@@ -156,10 +171,19 @@ export function RiskAssessmentPage() {
           engineNote="Live Watchlist Cross-Check Active"
         />
 
-        {prefill?.fromConversation && (
-          <div className="rounded-md border border-et-cyan/40 bg-et-cyan/10 px-4 py-2.5 text-[12px] text-et-text">
-            Imported indicators and NLP score (<strong>{prefill.conversationRiskScore}/100</strong>)
-            from your latest Conversation Risk Engine analysis.
+        {linkedConversationScore !== null && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-et-cyan/40 bg-et-cyan/10 px-4 py-2.5 text-[12px] text-et-text">
+            <span>
+              Linked from your Conversation Risk check (
+              <strong>{linkedConversationScore}/100</strong>).
+            </span>
+            <button
+              type="button"
+              onClick={() => setLinkedConversationScore(null)}
+              className="cursor-pointer text-[11.5px] font-medium text-et-cyan hover:underline"
+            >
+              Switch to payment reason
+            </button>
           </div>
         )}
 
@@ -171,7 +195,7 @@ export function RiskAssessmentPage() {
                 <h2 className="text-[13.5px] font-semibold text-et-text">Transaction Context</h2>
                 <InfoTip
                   title="Pre-Payment Risk Inputs"
-                  text="Enter payment amount, payee UPI/phone/bank account, and persuasion signals. The backend checks live Cyber Cell watchlists and refuses to override confirmed hits with callback toggles."
+                  text="Enter payment amount, payee UPI/phone/bank account, why you are paying, and any pressure signals. EchoTrace checks reported scam watchlists and refuses to override confirmed hits with callback toggles."
                   align="left"
                 />
               </div>
@@ -254,14 +278,25 @@ export function RiskAssessmentPage() {
                   </select>
                 </div>
 
-                <Input
-                  label="Linked NLP score (0–100)"
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={conversationRiskScore}
-                  onChange={(e) => setConversationRiskScore(e.target.value)}
-                />
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-medium text-et-text-secondary">
+                    Reason for payment
+                  </label>
+                  <select
+                    value={paymentReason}
+                    onChange={(e) => {
+                      setPaymentReason(e.target.value);
+                      setLinkedConversationScore(null);
+                    }}
+                    className="h-10 w-full rounded-md border border-et-border bg-et-secondary px-3 text-[13px] text-et-text focus:border-et-cyan focus:outline-none"
+                  >
+                    {PAYMENT_REASON_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-et-border bg-et-secondary px-3.5 py-3 select-none">

@@ -41,8 +41,6 @@ export const APP_NAV_ITEMS = [
     icon: 'UserCheck',
   },
   { id: 'risk-assessment', label: 'Risk Assessment', path: ROUTES.riskAssessment, icon: 'ShieldAlert' },
-  { id: 'incident-reports', label: 'Incident Reports', path: ROUTES.incidentReports, icon: 'FileWarning' },
-  { id: 'cyber-cell', label: 'Cyber Cell Ops', path: ROUTES.cyberCell, icon: 'Network' },
   { id: 'emergency-support', label: 'Emergency (1930)', path: ROUTES.emergencySupport, icon: 'PhoneCall' },
   { id: 'security-settings', label: 'Security Settings', path: ROUTES.profile, icon: 'Settings' },
 ] as const;
@@ -54,7 +52,5 @@ export const PHASE_2_MODULES = [
   { id: 'live-protection', label: 'Conversation Risk', phase: 'Active' },
   { id: 'identity-verification', label: 'Identity Verification', phase: 'Active' },
   { id: 'risk-assessment', label: 'Risk Assessment', phase: 'Active' },
-  { id: 'incident-reports', label: 'Incident Reports', phase: 'Active' },
-  { id: 'cyber-cell', label: 'Cyber Cell Ops', phase: 'Active' },
   { id: 'emergency-support', label: 'Emergency (1930)', phase: 'Active' },
 ] as const;

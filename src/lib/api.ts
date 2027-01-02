@@ -57,6 +57,8 @@ export function getApiBaseUrl(): string | null {
     if (host === 'localhost' || host === '127.0.0.1') {
       return 'http://localhost:5000/api/v1';
     }
+    // Same-origin Vercel Services deployment path
+    return '/api/v1';
   }
   return null;
 }

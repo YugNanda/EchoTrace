@@ -19,6 +19,7 @@ import { InfoTip } from '@/components/ui/InfoTip';
 import { PulseWaveform } from '@/components/ui/PulseWaveform';
 import { RECENT_VOICE_ANALYSES } from '@/data/mockPhase2';
 import { useToast } from '@/hooks/useToast';
+import { analyzeUploadedRecording } from '@/lib/audioAnalyzer';
 import type { VoiceAnalysisRecord } from '@/types/phase2';
 import { cn } from '@/lib/utils';
 
@@ -39,6 +40,8 @@ export function VoiceAnalysisPage() {
     RECENT_VOICE_ANALYSES.find((r) => r.id === initialId) ?? RECENT_VOICE_ANALYSES[0];
 
   const [selected, setSelected] = useState<VoiceAnalysisRecord>(initialRecord);
+  const [samples, setSamples] = useState<VoiceAnalysisRecord[]>(RECENT_VOICE_ANALYSES);
+  const [uploadTranscript, setUploadTranscript] = useState('');
   const [dragging, setDragging] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playProgress, setPlayProgress] = useState(24);
@@ -87,36 +90,42 @@ export function VoiceAnalysisPage() {
     });
   };
 
-  const handleFileSelected = (file: File) => {
-    const ext = file.name.split('.').pop()?.toUpperCase() || 'AUDIO';
-    const customRecord: VoiceAnalysisRecord = {
-      id: `ET-VA-${Math.floor(5000 + Math.random() * 900)}`,
-      title: `Uploaded Recording · ${file.name}`,
-      fileName: file.name,
-      source: 'Manual Upload',
-      date: 'Just now',
-      duration: '01:14',
-      format: ext,
-      sampleRate: '44.1 kHz (mock)',
-      size: `${Math.max(0.1, file.size / (1024 * 1024)).toFixed(2)} MB`,
-      syntheticProbability: 62.4,
-      confidenceScore: 79.1,
-      classification: 'Inconclusive',
-      integrityStatus: 'Warning',
-      anomalies: [
-        'Simulated evaluation only — no audio bytes were uploaded or analyzed',
-        'Verify speaker identity through an independent callback channel',
-      ],
-      summary:
-        'Frontend mock analysis completed for the selected local file. No server inference was executed.',
-      integrityChecks: [
-        { label: 'Spectral Continuity', status: 'warn', detail: 'Simulated baseline check' },
-        { label: 'Phase Coherence', status: 'warn', detail: 'Requires manual review' },
-        { label: 'Background Floor', status: 'pass', detail: 'Nominal (mock)' },
-        { label: 'Container Metadata', status: 'pass', detail: `${ext} format recognized` },
-      ],
-    };
-    runMockAnalysis(customRecord);
+  const handleFileSelected = async (file: File) => {
+    setIsPlaying(false);
+    setPlayProgress(0);
+    setIsAnalyzing(true);
+    setAnalysisStep(1);
+
+    try {
+      const { record, mode } = await analyzeUploadedRecording(file, uploadTranscript);
+      setAnalysisStep(3);
+      window.setTimeout(() => {
+        setSelected(record);
+        setSamples((prev) => [record, ...prev.slice(0, 7)]);
+        setAnalysisStep(ANALYSIS_STEPS.length);
+        setIsAnalyzing(false);
+        pushToast({
+          variant:
+            record.classification === 'Potentially Synthetic'
+              ? 'warning'
+              : record.classification === 'Inconclusive'
+                ? 'info'
+                : 'success',
+          title: `Classified: ${record.classification} (${record.syntheticProbability.toFixed(0)}%)`,
+          description:
+            mode === 'backend'
+              ? `Analyzed via live EchoTrace API (${record.fileName}).`
+              : `Analyzed via browser Web Audio + rule scanner (${record.fileName}).`,
+        });
+      }, 360);
+    } catch {
+      setIsAnalyzing(false);
+      pushToast({
+        variant: 'critical',
+        title: 'Could not read audio file',
+        description: 'Try uploading a standard WAV, MP3, M4A, or OGG recording.',
+      });
+    }
   };
 
   const onDrop = (e: DragEvent<HTMLDivElement>) => {
@@ -210,6 +219,18 @@ export function VoiceAnalysisPage() {
                     className="hidden"
                   />
                 </div>
+                <div className="mt-3">
+                  <label className="mb-1 block text-[11.5px] font-medium text-et-text-secondary">
+                    Optional call transcript (improves fraud categorization)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={uploadTranscript}
+                    onChange={(e) => setUploadTranscript(e.target.value)}
+                    placeholder="Paste what the caller said (English / Hinglish), e.g. 'Urgent transfer via UPI, don't tell anyone...'"
+                    className="w-full rounded-md border border-et-border bg-et-bg px-3 py-2 text-[12px] text-et-text placeholder:text-et-text-muted focus:border-et-cyan focus:outline-none"
+                  />
+                </div>
               </CardBody>
             </Card>
 
@@ -225,7 +246,7 @@ export function VoiceAnalysisPage() {
                 </div>
               </CardHeader>
               <div className="divide-y divide-et-border">
-                {RECENT_VOICE_ANALYSES.map((rec) => {
+                {samples.map((rec) => {
                   const active = rec.id === selected.id;
                   return (
                     <button

@@ -7,8 +7,9 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 BACKEND_DIR = BASE_DIR.parent
-DATA_DIR = BASE_DIR / "data"
-EVIDENCE_DIR = BACKEND_DIR / "storage" / "evidence_vault"
+_IS_SERVERLESS = bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
+DATA_DIR = Path("/tmp/echotrace_risk_data") if _IS_SERVERLESS else BASE_DIR / "data"
+EVIDENCE_DIR = Path("/tmp/echotrace_evidence_vault") if _IS_SERVERLESS else BACKEND_DIR / "storage" / "evidence_vault"
 STORE_FILE = DATA_DIR / "echotrace_store.json"
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -27,6 +28,7 @@ DEFAULT_CORS_ORIGINS = [
     "http://127.0.0.1:5173",
     "http://localhost:4173",
     "http://127.0.0.1:4173",
+    "https://echotrace-mu.vercel.app",
 ]
 
 _env_origins = os.getenv("CORS_ORIGINS", "").strip()

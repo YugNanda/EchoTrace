@@ -16,10 +16,14 @@ const parseOrigins = (value) => {
     .filter(Boolean);
 };
 
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const WRITABLE_BASE = IS_SERVERLESS ? '/tmp/echotrace' : ROOT_DIR;
+
 export const env = {
   ROOT_DIR,
   NODE_ENV: process.env.NODE_ENV || 'development',
   IS_PROD: process.env.NODE_ENV === 'production',
+  IS_SERVERLESS,
   PORT: Number(process.env.PORT) || 5000,
   HOST: process.env.HOST || '0.0.0.0',
   API_PREFIX: process.env.API_PREFIX || '/api/v1',
@@ -29,7 +33,9 @@ export const env = {
   ),
 
   DB_CLIENT: (process.env.DB_CLIENT || 'sqlite').toLowerCase(),
-  SQLITE_PATH: path.resolve(ROOT_DIR, process.env.SQLITE_PATH || './data/voiceguard.db'),
+  SQLITE_PATH: process.env.SQLITE_PATH
+    ? path.resolve(ROOT_DIR, process.env.SQLITE_PATH)
+    : path.resolve(WRITABLE_BASE, 'data', 'voiceguard.db'),
   DATABASE_URL: process.env.DATABASE_URL || '',
 
   JWT_ACCESS_SECRET:
@@ -39,7 +45,9 @@ export const env = {
   JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '2h',
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
 
-  UPLOAD_DIR: path.resolve(ROOT_DIR, process.env.UPLOAD_DIR || './storage/evidence'),
+  UPLOAD_DIR: process.env.UPLOAD_DIR
+    ? path.resolve(ROOT_DIR, process.env.UPLOAD_DIR)
+    : path.resolve(WRITABLE_BASE, 'storage', 'evidence'),
   MAX_AUDIO_SIZE_MB: Number(process.env.MAX_AUDIO_SIZE_MB) || 25,
 
   ML_SERVICE_URL: (process.env.ML_SERVICE_URL || '').replace(/\/+$/, ''),

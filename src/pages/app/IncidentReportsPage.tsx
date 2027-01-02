@@ -11,8 +11,15 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
+import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useToast } from '@/hooks/useToast';
+import {
+  downloadIncidentHtml,
+  downloadIncidentJson,
+  loadLocalIncidents,
+  saveLocalIncidents,
+} from '@/lib/incidentReportGenerator';
 import { riskApi } from '@/lib/riskApi';
 import type { ApiEvidenceItem, ApiIncidentRecord } from '@/types/riskIntel';
 
@@ -32,9 +39,13 @@ function formatINR(value: number): string {
 }
 
 export function IncidentReportsPage() {
+  const { user } = useAuth();
   const { t } = useLanguage();
   const { pushToast } = useToast();
-  const [incidents, setIncidents] = useState<ApiIncidentRecord[]>([]);
+  const userEmail = user?.email ?? 'anonymous';
+  const [incidents, setIncidents] = useState<ApiIncidentRecord[]>(() =>
+    loadLocalIncidents(userEmail)
+  );
   const [evidenceList, setEvidenceList] = useState<ApiEvidenceItem[]>([]);
   const [online, setOnline] = useState(true);
   const [storageMode, setStorageMode] = useState('local_persistent');
@@ -64,6 +75,8 @@ export function IncidentReportsPage() {
   const [attachedIds, setAttachedIds] = useState<string[]>([]);
 
   const loadData = useCallback(async () => {
+    const localItems = loadLocalIncidents(userEmail);
+    setIncidents(localItems);
     try {
       const [health, incRes, evRes] = await Promise.all([
         riskApi.health(),
@@ -71,7 +84,14 @@ export function IncidentReportsPage() {
         riskApi.listEvidence(),
       ]);
       setStorageMode(health.storageMode);
-      setIncidents(incRes.items);
+      // Merge server + locally saved incidents so nothing disappears on serverless cold starts
+      const byId = new Map<string, ApiIncidentRecord>();
+      [...incRes.items, ...localItems].forEach((item) => byId.set(item.id, item));
+      const merged = [...byId.values()].sort((a, b) =>
+        (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
+      );
+      setIncidents(merged);
+      saveLocalIncidents(userEmail, merged);
       setEvidenceList(evRes.items);
       setOnline(true);
       setApiError(null);
@@ -83,7 +103,7 @@ export function IncidentReportsPage() {
       setApiError(err instanceof Error ? err.message : 'Backend unavailable');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [userEmail]);
 
   useEffect(() => {
     void loadData();
@@ -121,99 +141,138 @@ export function IncidentReportsPage() {
 
   const createIncident = async (status: IncidentStatus) => {
     setSubmitting(true);
+    const payload = {
+      victimName: victimName.trim() || user?.fullName || 'Account Holder',
+      phoneReported: phoneReported.trim() || 'Not provided',
+      suspectUpiId: suspectUpiId.trim() || undefined,
+      suspectBankAccount: suspectBankAccount.trim() || undefined,
+      impersonatedIdentity: impersonatedIdentity.trim() || 'Unknown Caller',
+      amountINR: Number(amountINR) || 0,
+      incidentDate,
+      category,
+      maskedRegion: maskedRegion.trim() || 'India',
+      description:
+        description.trim() || 'Fraud incident recorded by complainant via EchoTrace.',
+      transcriptSnapshot: transcriptSnapshot.trim(),
+      evidenceIds: attachedIds,
+      status,
+    };
+
+    const amountVal = payload.amountINR;
+    const priority: ApiIncidentRecord['priority'] =
+      amountVal >= 300000 ? 'Critical' : amountVal >= 25000 ? 'High' : 'Medium';
+
+    let savedRecord: ApiIncidentRecord | null = null;
     try {
-      const created = await riskApi.createIncident({
-        victimName: victimName.trim() || 'Account Holder',
-        phoneReported: phoneReported.trim() || '+91 9800000000',
-        suspectUpiId: suspectUpiId.trim() || undefined,
-        suspectBankAccount: suspectBankAccount.trim() || undefined,
-        impersonatedIdentity: impersonatedIdentity.trim() || 'Unspecified',
-        amountINR: Number(amountINR) || 0,
-        incidentDate,
-        category,
-        maskedRegion,
-        description: description.trim() || 'Incident dossier recorded via EchoTrace platform.',
-        transcriptSnapshot: transcriptSnapshot.trim(),
-        evidenceIds: attachedIds,
-        status,
+      // Try backend sync (works when FastAPI is reachable)
+      savedRecord = await riskApi.createIncident(payload);
+      setOnline(true);
+      setApiError(null);
+    } catch {
+      // Never block the victim from saving & downloading their bank/police report!
+      const localId = `INC-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+      const nowLabel = new Date().toLocaleString('en-IN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
       });
-      setIncidents((prev) => [created, ...prev]);
-      resetWizard();
-      pushToast({
-        variant: 'success',
-        title: `Incident ${created.id} saved`,
-        description: created.clusterId
-          ? `NetworkX linked to fraud ring ${created.clusterId} (${created.relatedLinksCount ?? 0} match(es)).`
-          : `Watchlist updated with ${created.watchlistIndicatorsUpdated ?? 0} indicator(s).`,
-      });
-    } catch (err) {
-      pushToast({
-        variant: 'critical',
-        title: 'Failed to create incident',
-        description: err instanceof Error ? err.message : 'Backend error.',
-      });
-    } finally {
-      setSubmitting(false);
+      savedRecord = {
+        id: localId,
+        victimName: payload.victimName,
+        phoneReported: payload.phoneReported,
+        suspectUpiId: payload.suspectUpiId ?? null,
+        suspectBankAccount: payload.suspectBankAccount ?? null,
+        impersonatedIdentity: payload.impersonatedIdentity,
+        amountINR: amountVal,
+        incidentDate: payload.incidentDate,
+        category: payload.category,
+        maskedRegion: payload.maskedRegion,
+        description: payload.description,
+        transcriptSnapshot: payload.transcriptSnapshot,
+        evidenceIds: payload.evidenceIds,
+        status: payload.status,
+        priority,
+        clusterId: null,
+        timeline: [{ time: nowLabel, note: `Incident report saved with status '${payload.status}'.` }],
+        createdAt: new Date().toISOString(),
+      };
     }
+
+    const updated = [savedRecord, ...incidents.filter((i) => i.id !== savedRecord!.id)];
+    setIncidents(updated);
+    saveLocalIncidents(userEmail, updated);
+    setSelected(savedRecord);
+    resetWizard();
+    setSubmitting(false);
+
+    pushToast({
+      variant: 'success',
+      title: `Incident report ${savedRecord.id} saved`,
+      description: 'Click HTML / PDF or Download Report anytime for your bank or local police.',
+    });
   };
 
   const handleStatusChange = async (inc: ApiIncidentRecord, nextStatus: IncidentStatus) => {
+    const nowLabel = new Date().toLocaleString('en-IN', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    const localUpdated: ApiIncidentRecord = {
+      ...inc,
+      status: nextStatus,
+      timeline: [
+        ...(inc.timeline ?? []),
+        { time: nowLabel, note: `Status updated to '${nextStatus}'.` },
+      ],
+    };
+    const nextList = incidents.map((i) => (i.id === inc.id ? localUpdated : i));
+    setIncidents(nextList);
+    saveLocalIncidents(userEmail, nextList);
+    setSelected(localUpdated);
+
     try {
-      const updated = await riskApi.updateIncident(inc.id, { status: nextStatus });
-      const merged = { ...inc, ...updated };
-      setIncidents((prev) => prev.map((i) => (i.id === inc.id ? merged : i)));
-      setSelected(merged);
-      pushToast({
-        variant: 'success',
-        title: `Status updated to ${nextStatus}`,
-        description: inc.id,
-      });
-    } catch (err) {
-      pushToast({
-        variant: 'critical',
-        title: 'Status update failed',
-        description: err instanceof Error ? err.message : 'Backend error.',
-      });
+      await riskApi.updateIncident(inc.id, { status: nextStatus });
+    } catch {
+      // Keep local update safely saved
     }
+    pushToast({
+      variant: 'success',
+      title: `Status updated to ${nextStatus}`,
+      description: inc.id,
+    });
   };
 
   const handleDownloadReport = (inc: ApiIncidentRecord, format: 'html' | 'json') => {
-    if (!online) {
-      pushToast({
-        variant: 'warning',
-        title: 'API offline',
-        description: 'Start FastAPI backend to generate signed dossier reports.',
-      });
-      return;
+    if (format === 'json') {
+      downloadIncidentJson(inc);
+    } else {
+      downloadIncidentHtml(inc);
     }
-    window.open(riskApi.incidentReportUrl(inc.id, format), '_blank', 'noopener,noreferrer');
     pushToast({
       variant: 'success',
-      title: `Dossier generated (${format.toUpperCase()})`,
-      description: `${inc.id} ready for printing / filing.`,
+      title: `Report downloaded (${format.toUpperCase()})`,
+      description: `${inc.id} ready to print or submit to your bank & local police.`,
     });
   };
 
   const handleDelete = async () => {
     if (!incidentToDelete) return;
+    const targetId = incidentToDelete.id;
+    const nextList = incidents.filter((item) => item.id !== targetId);
+    setIncidents(nextList);
+    saveLocalIncidents(userEmail, nextList);
+    setSelected(null);
+    setIncidentToDelete(null);
+
     try {
-      await riskApi.deleteIncident(incidentToDelete.id);
-      setIncidents((prev) => prev.filter((item) => item.id !== incidentToDelete.id));
-      setSelected(null);
-      pushToast({
-        variant: 'info',
-        title: 'Incident removed',
-        description: `${incidentToDelete.id} deleted from database.`,
-      });
-    } catch (err) {
-      pushToast({
-        variant: 'critical',
-        title: 'Delete failed',
-        description: err instanceof Error ? err.message : 'Backend error.',
-      });
-    } finally {
-      setIncidentToDelete(null);
+      await riskApi.deleteIncident(targetId);
+    } catch {
+      // Already deleted locally
     }
+    pushToast({
+      variant: 'info',
+      title: 'Incident removed',
+      description: `${targetId} deleted from your reports.`,
+    });
   };
 
   const statusTone = (status: IncidentStatus) =>
@@ -233,7 +292,7 @@ export function IncidentReportsPage() {
           storageMode={storageMode}
           error={apiError}
           onRetry={() => void loadData()}
-          engineNote="Auto-links via NetworkX · SHA-256 Sealed Dossiers"
+          engineNote="Bank & Local Police Ready · Printable HTML / PDF & JSON"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -275,8 +334,8 @@ export function IncidentReportsPage() {
             <div className="flex items-center gap-1.5">
               <h2 className="text-[13.5px] font-semibold text-et-text">Incident Register</h2>
               <InfoTip
-                title="Automated Correlation & Reports"
-                text="Creating a report extracts modus-operandi tags via NLP, indexes suspect phone/UPI/bank into the watchlist, assigns a NetworkX fraud ring cluster, and enables downloadable HTML/PDF & JSON dossiers."
+                title="Downloadable Bank & Police Report"
+                text="Every report is saved immediately to your account and can be downloaded as a formal printable HTML/PDF or JSON complaint sheet ready to submit to your bank, local police station, or cybercrime.gov.in (1930)."
                 align="left"
               />
             </div>
@@ -529,7 +588,7 @@ export function IncidentReportsPage() {
                     Guided Incident Report
                   </h3>
                   <p className="font-mono text-[10.5px] text-et-text-muted">
-                    Step {step} of 3 · Auto-indexes watchlist &amp; NetworkX graph
+                    Step {step} of 3 · Ready for Bank &amp; Local Police submission
                   </p>
                 </div>
                 <button
@@ -661,41 +720,86 @@ export function IncidentReportsPage() {
                 {step === 3 && (
                   <div className="space-y-3">
                     <p className="text-[12.5px] font-medium text-et-text">
-                      Attach Evidence Vault references:
+                      Review your incident report summary:
                     </p>
-                    <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
-                      {evidenceList.map((ev) => {
-                        const checked = attachedIds.includes(ev.id);
-                        return (
-                          <label
-                            key={ev.id}
-                            className={`flex cursor-pointer items-center justify-between gap-2 rounded-md border px-3 py-2 text-[12px] ${
-                              checked
-                                ? 'border-et-cyan/45 bg-et-elevated text-et-text'
-                                : 'border-et-border bg-et-bg text-et-text-secondary'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2 truncate">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleEvidence(ev.id)}
-                                className="accent-[#22D3EE]"
-                              />
-                              <span className="truncate font-mono">{ev.id}</span>
-                              <span className="truncate">{ev.title}</span>
-                            </span>
-                            {checked && (
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-et-cyan" />
-                            )}
-                          </label>
-                        );
-                      })}
+                    <div className="space-y-1.5 rounded-md border border-et-border bg-et-bg p-3 text-[12px]">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-et-text-muted">Complainant:</span>
+                        <span className="font-medium text-et-text">
+                          {victimName.trim() || user?.fullName || 'Account Holder'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-et-text-muted">Caller Phone:</span>
+                        <span className="font-mono text-et-text">
+                          {phoneReported.trim() || 'Not provided'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-et-text-muted">Impersonated / Category:</span>
+                        <span className="text-right text-et-text">
+                          {impersonatedIdentity.trim() || category}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-et-text-muted">Amount Involved:</span>
+                        <span className="font-mono font-semibold text-et-cyan">
+                          {formatINR(Number(amountINR) || 0)}
+                        </span>
+                      </div>
+                      {(suspectUpiId.trim() || suspectBankAccount.trim()) && (
+                        <div className="flex justify-between gap-2">
+                          <span className="text-et-text-muted">Suspect Account / UPI:</span>
+                          <span className="font-mono text-et-text">
+                            {[suspectUpiId.trim(), suspectBankAccount.trim()].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                      )}
                     </div>
+
+                    {evidenceList.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[11.5px] font-medium text-et-text-secondary">
+                          Optional attached references:
+                        </p>
+                        <div className="max-h-32 space-y-1.5 overflow-y-auto pr-1">
+                          {evidenceList.map((ev) => {
+                            const checked = attachedIds.includes(ev.id);
+                            return (
+                              <label
+                                key={ev.id}
+                                className={`flex cursor-pointer items-center justify-between gap-2 rounded-md border px-3 py-2 text-[12px] ${
+                                  checked
+                                    ? 'border-et-cyan/45 bg-et-elevated text-et-text'
+                                    : 'border-et-border bg-et-bg text-et-text-secondary'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2 truncate">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleEvidence(ev.id)}
+                                    className="accent-[#22D3EE]"
+                                  />
+                                  <span className="truncate font-mono">{ev.id}</span>
+                                  <span className="truncate">{ev.title}</span>
+                                </span>
+                                {checked && (
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-et-cyan" />
+                                )}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     <p className="rounded-md border border-et-border bg-et-bg p-2.5 text-[11px] text-et-text-muted">
-                      Saving submits to your FastAPI repository and updates fraud-ring correlations.
-                      For real fraud in India, call <strong className="text-et-text">1930</strong> or
-                      visit <strong className="text-et-text">cybercrime.gov.in</strong>.
+                      Submitting saves your formal complaint report so you can immediately download
+                      and print it for your <strong className="text-et-text">bank</strong> or{' '}
+                      <strong className="text-et-text">local police station</strong>. For real fraud
+                      in India, call <strong className="text-et-text">1930</strong> or visit{' '}
+                      <strong className="text-et-text">cybercrime.gov.in</strong>.
                     </p>
                   </div>
                 )}
@@ -735,7 +839,7 @@ export function IncidentReportsPage() {
                       isLoading={submitting}
                       onClick={() => void createIncident('Submitted')}
                     >
-                      Submit &amp; Link
+                      Submit Report
                     </Button>
                   )}
                 </div>

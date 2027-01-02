@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  FileWarning,
   Fingerprint,
   HelpCircle,
   LayoutDashboard,
@@ -40,6 +41,7 @@ const NAV_ICON_MAP = {
   Radio,
   UserCheck,
   ShieldAlert,
+  FileWarning,
   PhoneCall,
   Settings,
 } as const;
@@ -64,6 +66,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
     'live-protection': t.nav.liveProtection,
     'identity-verification': t.nav.identityVerification,
     'risk-assessment': t.nav.riskAssessment,
+    'incident-reports': t.nav.incidentReports,
     'emergency-support': t.nav.emergencySupport,
     'security-settings': t.nav.securitySettings,
   };

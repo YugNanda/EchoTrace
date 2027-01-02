@@ -31,6 +31,7 @@ export interface VoiceAnalysisRecord {
   extractedAmounts?: string[];
   nlpRiskScore?: number;
   voiceprintMatches?: import('@/lib/voiceprint').VoiceprintMatchResult[];
+  impersonationAssessment?: import('@/lib/voiceprint').ImpersonationAssessment;
   incomingF0Hz?: number;
   incomingCentroidHz?: number;
 }

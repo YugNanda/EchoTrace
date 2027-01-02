@@ -53,6 +53,262 @@ export interface VoiceprintMatchResult {
   incomingF0: number;
   enrolledBands: number[];
   incomingBands: number[];
+  targetedByCue?: boolean;
+  matchedCueWords?: string[];
+}
+
+export interface DetectedCueGroup {
+  relationships: EnrolledVoiceprint['relationship'][];
+  label: string;
+  matchedWords: string[];
+}
+
+export interface ImpersonationAssessment {
+  detectedCues: DetectedCueGroup[];
+  targetVoiceprint: VoiceprintMatchResult | null;
+  status:
+    | 'CRITICAL_IMPERSONATION'
+    | 'CLONE_OR_COERCION_WARNING'
+    | 'UNUSUAL_FREQUENCY'
+    | 'VOICE_MATCH_CLEAN'
+    | 'NO_TARGET_ENROLLED'
+    | 'NO_CUE_DETECTED';
+  headline: string;
+  explanation: string;
+  riskBoost: number;
+  tone: 'success' | 'warning' | 'critical' | 'neutral';
+}
+
+/**
+ * Predefined relationship conversation-cue mapping (English + Hinglish + Hindi Devanagari).
+ * When an incoming call contains these greeting/address cues, EchoTrace automatically
+ * prioritizes frequency comparison against the matching enrolled normal voiceprint(s).
+ */
+export const RELATIONSHIP_CUE_MAP: Array<{
+  relationships: EnrolledVoiceprint['relationship'][];
+  label: string;
+  cues: string[];
+}> = [
+  {
+    relationships: ['Mother', 'Father'],
+    label: 'Parent (Mother / Father)',
+    cues: [
+      'beta', 'beti', 'son', 'daughter', 'bachche', 'bacche', 'mere lal',
+      'my child', 'ghar aa', 'बेटा', 'बेटी', 'बच्चे', 'मेरे लाल',
+    ],
+  },
+  {
+    relationships: ['Brother'],
+    label: 'Brother',
+    cues: ['bhaiya', 'bhai', 'bro', 'brother', 'veer', 'भैया', 'भाई', 'ब्रो'],
+  },
+  {
+    relationships: ['Sister'],
+    label: 'Sister',
+    cues: ['behen', 'bhen', 'didi', 'sis', 'sister', 'बहन', 'दीदी', 'सिस'],
+  },
+  {
+    relationships: ['Spouse'],
+    label: 'Spouse / Partner',
+    cues: ['jaan', 'honey', 'baby', 'dear', 'suno', 'जान', 'सुनो'],
+  },
+  {
+    relationships: ['Executive'],
+    label: 'Executive / Boss',
+    cues: [
+      'this is your cfo', 'this is the ceo', 'cfo', 'ceo', 'director',
+      'boss', 'board meeting', 'wire transfer', 'rtgs',
+    ],
+  },
+];
+
+export function getCuesForRelationship(rel: EnrolledVoiceprint['relationship']): string[] {
+  const entry = RELATIONSHIP_CUE_MAP.find((item) => item.relationships.includes(rel));
+  return entry ? entry.cues.slice(0, 6) : [];
+}
+
+/**
+ * Detect which trusted relationship(s) the caller appears to be claiming
+ * based on predefined address/opening cue words inside the transcript.
+ */
+export function detectClaimedRelationships(transcript: string): DetectedCueGroup[] {
+  const text = (transcript || '').trim().toLowerCase();
+  if (!text) return [];
+
+  const groups: DetectedCueGroup[] = [];
+  for (const entry of RELATIONSHIP_CUE_MAP) {
+    const matchedWords: string[] = [];
+    for (const cue of entry.cues) {
+      const isAscii = /^[\x00-\x7F]+$/.test(cue);
+      if (isAscii) {
+        const escaped = cue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`(?<!\\w)${escaped}(?!\\w)`, 'i');
+        if (regex.test(text)) matchedWords.push(cue);
+      } else if (text.includes(cue.toLowerCase())) {
+        matchedWords.push(cue);
+      }
+    }
+    if (matchedWords.length > 0) {
+      groups.push({
+        relationships: entry.relationships,
+        label: entry.label,
+        matchedWords: [...new Set(matchedWords)],
+      });
+    }
+  }
+  return groups;
+}
+
+/**
+ * Combine predefined relationship cue detection + targeted normal voiceprint frequency match
+ * + conversation scam NLP risk score into one explainable impersonation verdict.
+ */
+export function evaluateImpersonationVerdict(params: {
+  transcript: string;
+  matches: VoiceprintMatchResult[];
+  nlpRiskScore: number;
+}): { matches: VoiceprintMatchResult[]; assessment: ImpersonationAssessment } {
+  const detectedCues = detectClaimedRelationships(params.transcript);
+  const allCueRelationships = new Set(detectedCues.flatMap((g) => g.relationships));
+
+  // Tag matches that were specifically targeted by spoken cue words
+  const taggedMatches = params.matches.map((m) => {
+    const hitGroup = detectedCues.find((g) =>
+      g.relationships.includes(m.relationship as EnrolledVoiceprint['relationship'])
+    );
+    return {
+      ...m,
+      targetedByCue: Boolean(hitGroup),
+      matchedCueWords: hitGroup?.matchedWords ?? [],
+    };
+  });
+
+  // Sort targeted relationship matches first, then highest similarity
+  taggedMatches.sort((a, b) => {
+    if (Boolean(a.targetedByCue) !== Boolean(b.targetedByCue)) {
+      return a.targetedByCue ? -1 : 1;
+    }
+    return b.matchScore - a.matchScore;
+  });
+
+  const targetMatch = taggedMatches.find((m) => m.targetedByCue) ?? null;
+  const bestOverall = taggedMatches[0] ?? null;
+  const hasScamWords = params.nlpRiskScore >= 35;
+
+  if (detectedCues.length === 0) {
+    if (bestOverall && bestOverall.matchScore < 48 && hasScamWords) {
+      return {
+        matches: taggedMatches,
+        assessment: {
+          detectedCues,
+          targetVoiceprint: bestOverall,
+          status: 'CRITICAL_IMPERSONATION',
+          headline: `Low Voice Match vs ${bestOverall.name} + Scam Cues`,
+          explanation: `No relationship cue word detected, but frequency differs significantly from ${bestOverall.name} (${bestOverall.matchScore}%, Δ${bestOverall.pitchDeltaHz > 0 ? '+' : ''}${bestOverall.pitchDeltaHz} Hz) alongside scam indicators.`,
+          riskBoost: 12,
+          tone: 'critical',
+        },
+      };
+    }
+    return {
+      matches: taggedMatches,
+      assessment: {
+        detectedCues,
+        targetVoiceprint: bestOverall,
+        status: 'NO_CUE_DETECTED',
+        headline: bestOverall
+          ? `Closest enrolled voice: ${bestOverall.name} (${bestOverall.matchScore}%)`
+          : 'No relationship cue words detected',
+        explanation:
+          'No parent/sibling/executive cue words (e.g., beta, son, bhaiya, bro, sis) appeared in the transcript yet.',
+        riskBoost: 0,
+        tone: bestOverall ? bestOverall.tone : 'neutral',
+      },
+    };
+  }
+
+  const cueSummary = detectedCues
+    .map((g) => `${g.label} [${g.matchedWords.slice(0, 3).join(', ')}]`)
+    .join(' · ');
+
+  // Cue detected, but user hasn't enrolled that relationship's normal voice yet
+  if (!targetMatch) {
+    const targetNames = [...allCueRelationships].join(' / ');
+    return {
+      matches: taggedMatches,
+      assessment: {
+        detectedCues,
+        targetVoiceprint: bestOverall,
+        status: 'NO_TARGET_ENROLLED',
+        headline: `Claimed ${cueSummary} — no normal voice enrolled yet`,
+        explanation: `Caller used cue word(s) linked to ${targetNames}, but no matching voiceprint is saved in your Voiceprint Vault. Enroll their normal voice to unlock real-time frequency verification.`,
+        riskBoost: hasScamWords ? 6 : 0,
+        tone: hasScamWords ? 'warning' : 'neutral',
+      },
+    };
+  }
+
+  // Case 1: Claimed relationship + LOW frequency match + Scam words = CRITICAL IMPERSONATION
+  if (targetMatch.matchScore < 62 && hasScamWords) {
+    return {
+      matches: taggedMatches,
+      assessment: {
+        detectedCues,
+        targetVoiceprint: targetMatch,
+        status: 'CRITICAL_IMPERSONATION',
+        headline: `Possible ${targetMatch.relationship} Impersonation (${targetMatch.name})`,
+        explanation: `Caller used ${cueSummary}, yet the call frequency only matched ${targetMatch.name}'s normal voice at ${targetMatch.matchScore}% (Pitch F0: ${targetMatch.incomingF0} Hz vs normal ${targetMatch.enrolledF0} Hz, Δ${targetMatch.pitchDeltaHz > 0 ? '+' : ''}${targetMatch.pitchDeltaHz} Hz) AND contained scam/coercion phrases.`,
+        riskBoost: 22,
+        tone: 'critical',
+      },
+    };
+  }
+
+  // Case 2: Claimed relationship + LOW frequency match (no scam words yet)
+  if (targetMatch.matchScore < 62) {
+    return {
+      matches: taggedMatches,
+      assessment: {
+        detectedCues,
+        targetVoiceprint: targetMatch,
+        status: 'UNUSUAL_FREQUENCY',
+        headline: `Unusual Frequency for ${targetMatch.name} (${targetMatch.relationship})`,
+        explanation: `Caller addressed you with ${cueSummary}, but pitch/spectrum differs from ${targetMatch.name}'s enrolled normal voice (${targetMatch.matchScore}% match, Δ${targetMatch.pitchDeltaHz > 0 ? '+' : ''}${targetMatch.pitchDeltaHz} Hz). Verify by calling back on their saved number.`,
+        riskBoost: 15,
+        tone: 'warning',
+      },
+    };
+  }
+
+  // Case 3: Frequency MATCHES enrolled voice, BUT scam words are present!
+  if (hasScamWords) {
+    return {
+      matches: taggedMatches,
+      assessment: {
+        detectedCues,
+        targetVoiceprint: targetMatch,
+        status: 'CLONE_OR_COERCION_WARNING',
+        headline: `Voice Matches ${targetMatch.name} — Still High Scam Risk`,
+        explanation: `Frequency matches ${targetMatch.name}'s normal voice (${targetMatch.matchScore}%), but high-risk scam language was detected. This could indicate an AI voice clone or real coercion — confirm via a separate channel before sending money or OTPs.`,
+        riskBoost: 8,
+        tone: 'critical',
+      },
+    };
+  }
+
+  // Case 4: Strong match + clean conversation
+  return {
+    matches: taggedMatches,
+    assessment: {
+      detectedCues,
+      targetVoiceprint: targetMatch,
+      status: 'VOICE_MATCH_CLEAN',
+      headline: `Consistent with ${targetMatch.name}'s Normal Voice (${targetMatch.matchScore}%)`,
+      explanation: `Caller used ${cueSummary} and acoustic frequency aligns closely with ${targetMatch.name}'s enrolled sample (F0: ${targetMatch.incomingF0} Hz vs ${targetMatch.enrolledF0} Hz) with no scam phrases detected.`,
+      riskBoost: 0,
+      tone: 'success',
+    },
+  };
 }
 
 const STORAGE_PREFIX = 'echotrace.voiceprints.v1.';

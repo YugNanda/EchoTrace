@@ -28,6 +28,7 @@ import {
   MAX_VOICEPRINTS,
   addVoiceprint,
   extractVoiceFrequencySignature,
+  getCuesForRelationship,
   loadVoiceprints,
   removeVoiceprint,
   type EnrolledVoiceprint,
@@ -299,6 +300,14 @@ export function VoiceprintVaultPage() {
                     </option>
                   ))}
                 </select>
+                {getCuesForRelationship(relationship).length > 0 && (
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-et-text-muted">
+                    Auto-matches calls containing:{' '}
+                    <span className="font-mono text-[10.5px] text-et-cyan">
+                      {getCuesForRelationship(relationship).join(', ')}
+                    </span>
+                  </p>
+                )}
               </div>
 
               {recording && (
@@ -408,6 +417,23 @@ export function VoiceprintVaultPage() {
                             Remove
                           </Button>
                         </div>
+
+                        {/* Predefined conversation-cue words */}
+                        {getCuesForRelationship(vp.relationship).length > 0 && (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
+                              Auto-match cues:
+                            </span>
+                            {getCuesForRelationship(vp.relationship).map((cue) => (
+                              <span
+                                key={cue}
+                                className="rounded border border-et-border bg-et-bg px-1.5 py-0.5 font-mono text-[10px] text-et-text-secondary"
+                              >
+                                {cue}
+                              </span>
+                            ))}
+                          </div>
+                        )}
 
                         {/* Frequency KPI strip */}
                         <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">

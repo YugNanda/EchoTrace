@@ -1,5 +1,6 @@
 import { analyzeLocalTranscript } from '@/lib/localNlp';
 import {
+  evaluateImpersonationVerdict,
   extractVoiceFrequencySignature,
   matchAgainstVoiceprints,
   type EnrolledVoiceprint,
@@ -120,7 +121,14 @@ export function classifyFromTranscript(
     channel: 'Uploaded Recording',
   });
 
-  const score = nlp.analysis.riskScore;
+  const baseNlpScore = nlp.analysis.riskScore;
+  const { matches: taggedMatches, assessment } = evaluateImpersonationVerdict({
+    transcript,
+    matches: baseRecord.voiceprintMatches ?? [],
+    nlpRiskScore: baseNlpScore,
+  });
+
+  const score = Math.min(99, baseNlpScore + assessment.riskBoost);
   const classification: VoiceClassification =
     score >= 55
       ? 'Potentially Synthetic'
@@ -129,10 +137,13 @@ export function classifyFromTranscript(
         : 'Likely Authentic';
 
   const matched = nlp.analysis.detectedPatterns.flatMap((p) => p.matchedPhrases);
-  const anomalies =
-    nlp.analysis.explanations.length > 0
-      ? nlp.analysis.explanations
-      : ['No major scam phrases detected in the captured transcript'];
+  const anomalies = [
+    ...(assessment.riskBoost > 0 ? [assessment.explanation] : []),
+    ...nlp.analysis.explanations,
+  ];
+  if (anomalies.length === 0) {
+    anomalies.push('No major scam phrases or frequency mismatches detected');
+  }
 
   return {
     ...baseRecord,
@@ -141,7 +152,9 @@ export function classifyFromTranscript(
     nlpRiskScore: score,
     matchedPhrases: matched.slice(0, 12),
     extractedAmounts: nlp.analysis.extractedEntities.amounts,
-    syntheticProbability: Math.max(baseRecord.syntheticProbability, score),
+    voiceprintMatches: taggedMatches,
+    impersonationAssessment: assessment,
+    syntheticProbability: score,
     confidenceScore: Math.max(baseRecord.confidenceScore, Math.min(96, 68 + matched.length * 4)),
     classification,
     integrityStatus:
@@ -151,13 +164,13 @@ export function classifyFromTranscript(
           ? 'Warning'
           : 'Verified',
     anomalies: anomalies.slice(0, 6),
-    summary: `${
+    summary: `${assessment.headline}. ${
       sourceStatus === 'live_mic'
-        ? 'Real-time microphone transcript'
+        ? 'Live microphone transcript'
         : sourceStatus === 'transcribed'
           ? 'Cloud speech-to-text transcript'
           : 'Provided transcript'
-    } scored ${score}/100 (${nlp.analysis.riskLevel}) across ${nlp.analysis.detectedPatterns.length} scam pattern(s). ${nlp.analysis.verdict}`,
+    } + relationship cue & frequency check scored ${score}/100. ${assessment.explanation}`,
     integrityChecks: [
       baseRecord.integrityChecks[0] ?? {
         label: 'Audio Playback',
@@ -165,9 +178,17 @@ export function classifyFromTranscript(
         detail: 'Playable in browser',
       },
       {
-        label: 'Speech Transcript',
-        status: 'pass',
-        detail: `${transcript.split(/\s+/).filter(Boolean).length} words captured`,
+        label: 'Relationship Cue Match',
+        status:
+          assessment.status === 'CRITICAL_IMPERSONATION'
+            ? 'fail'
+            : assessment.detectedCues.length > 0
+              ? 'pass'
+              : 'warn',
+        detail:
+          assessment.detectedCues.length > 0
+            ? assessment.detectedCues.map((c) => c.label).join(', ')
+            : 'No family/exec cue',
       },
       {
         label: 'NLP Fraud Check',
@@ -175,12 +196,17 @@ export function classifyFromTranscript(
         detail: `${score}/100 (${nlp.analysis.riskLevel})`,
       },
       {
-        label: 'Extracted Entities',
-        status: nlp.analysis.extractedEntities.amounts.length > 0 ? 'warn' : 'pass',
-        detail:
-          nlp.analysis.extractedEntities.amounts.length > 0
-            ? nlp.analysis.extractedEntities.amounts.join(', ')
-            : 'No amounts flagged',
+        label: 'Voice Frequency Match',
+        status: assessment.targetVoiceprint
+          ? assessment.targetVoiceprint.matchScore >= 72
+            ? 'pass'
+            : assessment.targetVoiceprint.matchScore >= 48
+              ? 'warn'
+              : 'fail'
+          : 'warn',
+        detail: assessment.targetVoiceprint
+          ? `${assessment.targetVoiceprint.name}: ${assessment.targetVoiceprint.matchScore}%`
+          : 'No matching voiceprint',
       },
     ],
   };
@@ -267,10 +293,12 @@ export async function analyzeUploadedRecording(
       : null;
 
     const active = serverAnalysis ?? localFallback!;
-    const bestMatch = voiceprintMatches[0];
-    const hasMismatch = Boolean(bestMatch && bestMatch.matchScore < 52);
-    const boostedScore = Math.min(99, active.riskScore + (hasMismatch ? 10 : 0));
-    const score = boostedScore;
+    const { matches: taggedMatches, assessment } = evaluateImpersonationVerdict({
+      transcript: resolvedTranscript,
+      matches: voiceprintMatches,
+      nlpRiskScore: active.riskScore,
+    });
+    const score = Math.min(99, active.riskScore + assessment.riskBoost);
     const classification: VoiceClassification =
       score >= 55
         ? 'Potentially Synthetic'
@@ -282,9 +310,8 @@ export async function analyzeUploadedRecording(
     const sttStatus =
       apiResult?.transcriptionStatus === 'transcribed' ? 'transcribed' : 'manual';
 
-    const vpAnomaly = hasMismatch && bestMatch
-      ? [`Voice frequency mismatch vs ${bestMatch.name} (${bestMatch.matchScore}% match, Δ${bestMatch.pitchDeltaHz > 0 ? '+' : ''}${bestMatch.pitchDeltaHz} Hz)`]
-      : [];
+    const targetMatch = assessment.targetVoiceprint;
+    const vpAnomaly = assessment.riskBoost > 0 ? [assessment.explanation] : [];
 
     return {
       mode: sttStatus === 'transcribed' ? 'stt' : 'transcript',
@@ -294,7 +321,7 @@ export async function analyzeUploadedRecording(
         fileName: file.name,
         source:
           sttStatus === 'transcribed'
-            ? `Live STT (${apiResult?.sttEngine}) + NLP`
+            ? `Live STT (${apiResult?.sttEngine}) + Frequency Match`
             : 'Uploaded Audio + Transcript NLP',
         date: 'Just now',
         duration: metrics.decoded ? formatAudioTime(metrics.durationSec) : '00:00',
@@ -313,11 +340,11 @@ export async function analyzeUploadedRecording(
               ? 'Warning'
               : 'Verified',
         anomalies: [...vpAnomaly, ...active.explanations, ...baseAnomalies].slice(0, 6),
-        summary: `${
+        summary: `${assessment.headline}. ${
           sttStatus === 'transcribed'
-            ? `Extracted speech using ${apiResult?.sttEngine} and analyzed spoken content.`
-            : 'Analyzed uploaded recording alongside transcript content.'
-        } Risk score: ${score}/100 (${active.riskLevel}). ${active.verdict}`,
+            ? `Speech transcribed by ${apiResult?.sttEngine}.`
+            : 'Evaluated uploaded recording with transcript.'
+        } Risk score: ${score}/100. ${assessment.explanation}`,
         integrityChecks: [
           {
             label: 'Audio Playback',
@@ -325,12 +352,17 @@ export async function analyzeUploadedRecording(
             detail: metrics.decoded ? `${formatAudioTime(metrics.durationSec)} ready` : 'HTML5 playable',
           },
           {
-            label: 'Speech-to-Text',
-            status: 'pass',
+            label: 'Relationship Cue Match',
+            status:
+              assessment.status === 'CRITICAL_IMPERSONATION'
+                ? 'fail'
+                : assessment.detectedCues.length > 0
+                  ? 'pass'
+                  : 'warn',
             detail:
-              sttStatus === 'transcribed'
-                ? `${apiResult?.sttEngine}`
-                : 'Transcript supplied',
+              assessment.detectedCues.length > 0
+                ? assessment.detectedCues.map((c) => c.label).join(', ')
+                : 'No family/exec cue',
           },
           {
             label: 'NLP Fraud Check',
@@ -339,16 +371,16 @@ export async function analyzeUploadedRecording(
           },
           {
             label: 'Voiceprint Match',
-            status: bestMatch
-              ? bestMatch.matchScore >= 72
+            status: targetMatch
+              ? targetMatch.matchScore >= 72
                 ? 'pass'
-                : bestMatch.matchScore >= 48
+                : targetMatch.matchScore >= 48
                   ? 'warn'
                   : 'fail'
               : 'warn',
-            detail: bestMatch
-              ? `${bestMatch.name}: ${bestMatch.matchScore}%`
-              : 'No voices enrolled',
+            detail: targetMatch
+              ? `${targetMatch.name}: ${targetMatch.matchScore}%`
+              : 'No matching voiceprint',
           },
         ],
         audioUrl,
@@ -357,7 +389,8 @@ export async function analyzeUploadedRecording(
         matchedPhrases: matched.slice(0, 12),
         extractedAmounts: active.extractedEntities.amounts,
         nlpRiskScore: score,
-        voiceprintMatches,
+        voiceprintMatches: taggedMatches,
+        impersonationAssessment: assessment,
         incomingF0Hz,
         incomingCentroidHz,
       },

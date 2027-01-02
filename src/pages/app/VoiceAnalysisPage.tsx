@@ -749,12 +749,19 @@ export function VoiceAnalysisPage() {
                   </div>
                 </div>
 
-                {/* Trusted Voice Frequency Match Card */}
+                {/* Trusted Voice Frequency Match & Relationship Cue Card */}
                 <div className="rounded-md border border-et-border bg-et-secondary p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
-                      Trusted Voiceprint Frequency Match ({voiceprints.length}/5 enrolled)
-                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
+                        Trusted Voiceprint Frequency Match ({voiceprints.length}/5 enrolled)
+                      </p>
+                      <InfoTip
+                        title="Relationship Cue Auto-Matching"
+                        text="Spoken cues like beta/son auto-target enrolled Mother/Father voiceprints, bhaiya/bro target Brother, and behen/sis target Sister to flag unusual pitch or scam wording."
+                        align="left"
+                      />
+                    </div>
                     <Link
                       to={ROUTES.voiceprintVault}
                       className="text-[11px] font-medium text-et-cyan hover:underline"
@@ -763,27 +770,121 @@ export function VoiceAnalysisPage() {
                     </Link>
                   </div>
 
+                  {/* Predefined Cue + Frequency Impersonation Verdict Banner */}
+                  {selected.impersonationAssessment && (
+                    <div
+                      className={cn(
+                        'mt-2.5 rounded-md border px-3 py-2.5 text-[12px]',
+                        selected.impersonationAssessment.tone === 'critical'
+                          ? 'border-et-critical/45 bg-et-critical/10'
+                          : selected.impersonationAssessment.tone === 'warning'
+                            ? 'border-et-warning/45 bg-et-warning/10'
+                            : selected.impersonationAssessment.tone === 'success'
+                              ? 'border-et-success/40 bg-et-success/10'
+                              : 'border-et-border bg-et-bg'
+                      )}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex items-start gap-2">
+                          {selected.impersonationAssessment.tone === 'critical' ? (
+                            <AlertTriangle
+                              className="mt-0.5 h-4 w-4 shrink-0 text-et-critical"
+                              aria-hidden="true"
+                            />
+                          ) : selected.impersonationAssessment.tone === 'warning' ? (
+                            <AlertTriangle
+                              className="mt-0.5 h-4 w-4 shrink-0 text-et-warning"
+                              aria-hidden="true"
+                            />
+                          ) : selected.impersonationAssessment.tone === 'success' ? (
+                            <CheckCircle2
+                              className="mt-0.5 h-4 w-4 shrink-0 text-et-success"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Info
+                              className="mt-0.5 h-4 w-4 shrink-0 text-et-text-muted"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <p
+                              className={cn(
+                                'font-semibold',
+                                selected.impersonationAssessment.tone === 'critical'
+                                  ? 'text-et-critical'
+                                  : selected.impersonationAssessment.tone === 'warning'
+                                    ? 'text-et-warning'
+                                    : selected.impersonationAssessment.tone === 'success'
+                                      ? 'text-et-success'
+                                      : 'text-et-text'
+                              )}
+                            >
+                              {selected.impersonationAssessment.headline}
+                            </p>
+                            <p className="mt-0.5 leading-relaxed text-et-text-secondary">
+                              {selected.impersonationAssessment.explanation}
+                            </p>
+                          </div>
+                        </div>
+                        {selected.impersonationAssessment.riskBoost > 0 && (
+                          <Badge tone={selected.impersonationAssessment.tone === 'warning' ? 'warning' : 'critical'}>
+                            +{selected.impersonationAssessment.riskBoost} risk
+                          </Badge>
+                        )}
+                      </div>
+
+                      {selected.impersonationAssessment.detectedCues.length > 0 && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-et-border/60 pt-2">
+                          <span className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
+                            Detected cues:
+                          </span>
+                          {selected.impersonationAssessment.detectedCues.flatMap((group) =>
+                            group.matchedWords.map((word) => (
+                              <Badge key={`${group.label}-${word}`} tone="cyan">
+                                {word} → {group.relationships.join('/')}
+                              </Badge>
+                            ))
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {!selected.voiceprintMatches || selected.voiceprintMatches.length === 0 ? (
                     <p className="mt-2 text-[12px] text-et-text-secondary">
                       {voiceprints.length === 0
-                        ? 'Enroll audio samples of parents or frequent contacts in Voiceprint Vault to get real-time pitch & frequency matching on every call.'
+                        ? 'Enroll normal audio samples of parents or siblings in Voiceprint Vault to unlock automatic cue-targeted pitch & frequency matching.'
                         : 'Re-upload this audio file to compare its pitch & 12-band spectrum against your enrolled trusted voices.'}
                     </p>
                   ) : (
                     <div className="mt-2.5 space-y-2">
-                      {selected.voiceprintMatches.slice(0, 3).map((m) => (
+                      {selected.voiceprintMatches.slice(0, 4).map((m) => (
                         <div
                           key={m.voiceprintId}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-et-border bg-et-bg px-3 py-2 text-[12px]"
+                          className={cn(
+                            'flex flex-wrap items-center justify-between gap-2 rounded border bg-et-bg px-3 py-2 text-[12px]',
+                            m.targetedByCue ? 'border-et-cyan/55' : 'border-et-border'
+                          )}
                         >
                           <div>
-                            <p className="font-medium text-et-text">
-                              {m.name}{' '}
-                              <span className="text-[11px] text-et-text-muted">
-                                ({m.relationship})
-                              </span>
-                            </p>
-                            <p className="font-mono text-[10.5px] text-et-text-muted tabular">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="font-medium text-et-text">
+                                {m.name}{' '}
+                                <span className="text-[11px] text-et-text-muted">
+                                  ({m.relationship})
+                                </span>
+                              </p>
+                              {m.targetedByCue && (
+                                <Badge tone="cyan">
+                                  Matched by Cue
+                                  {m.matchedCueWords && m.matchedCueWords.length > 0
+                                    ? `: ${m.matchedCueWords.slice(0, 2).join(', ')}`
+                                    : ''}
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="mt-0.5 font-mono text-[10.5px] text-et-text-muted tabular">
                               Enrolled F0: {m.enrolledF0} Hz · Call F0: {m.incomingF0} Hz (Δ
                               {m.pitchDeltaHz > 0 ? '+' : ''}
                               {m.pitchDeltaHz} Hz)

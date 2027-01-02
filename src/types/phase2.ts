@@ -24,6 +24,12 @@ export interface VoiceAnalysisRecord {
     status: 'pass' | 'warn' | 'fail';
     detail: string;
   }[];
+  audioUrl?: string;
+  transcript?: string;
+  transcriptionStatus?: 'transcribed' | 'live_mic' | 'manual' | 'needs_api_key' | 'none';
+  matchedPhrases?: string[];
+  extractedAmounts?: string[];
+  nlpRiskScore?: number;
 }
 
 export interface RiskTimelinePoint {

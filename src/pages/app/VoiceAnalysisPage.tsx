@@ -6,9 +6,12 @@ import {
   CheckCircle2,
   FileAudio,
   Info,
+  Mic,
+  MicOff,
   Pause,
   Play,
   RotateCcw,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
@@ -19,21 +22,48 @@ import { InfoTip } from '@/components/ui/InfoTip';
 import { PulseWaveform } from '@/components/ui/PulseWaveform';
 import { RECENT_VOICE_ANALYSES } from '@/data/mockPhase2';
 import { useToast } from '@/hooks/useToast';
-import { analyzeUploadedRecording } from '@/lib/audioAnalyzer';
+import {
+  analyzeUploadedRecording,
+  classifyFromTranscript,
+  formatAudioTime,
+} from '@/lib/audioAnalyzer';
 import type { VoiceAnalysisRecord } from '@/types/phase2';
 import { cn } from '@/lib/utils';
 
 const ANALYSIS_STEPS = [
-  'Validating audio container & metadata',
-  'Scanning harmonic continuity & phase coherence',
-  'Evaluating synthetic voice probability markers',
-  'Generating advisory summary',
+  'Loading real audio playback & container metadata',
+  'Decoding waveform energy, sample rate & silence ratio',
+  'Extracting speech transcript (Cloud STT / Live Mic / Manual)',
+  'Classifying multilingual Hindi / Hinglish / English fraud signals',
 ];
+
+interface SpeechRecognitionInstance {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
+  onerror: ((ev: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+function getSpeechRecognitionCtor(): (new () => SpeechRecognitionInstance) | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: new () => SpeechRecognitionInstance;
+    webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
 
 export function VoiceAnalysisPage() {
   const location = useLocation();
   const { pushToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const createdUrlsRef = useRef<string[]>([]);
 
   const initialId = (location.state as { selectedId?: string } | null)?.selectedId;
   const initialRecord =
@@ -42,17 +72,48 @@ export function VoiceAnalysisPage() {
   const [selected, setSelected] = useState<VoiceAnalysisRecord>(initialRecord);
   const [samples, setSamples] = useState<VoiceAnalysisRecord[]>(RECENT_VOICE_ANALYSES);
   const [uploadTranscript, setUploadTranscript] = useState('');
+  const [sttLang, setSttLang] = useState<'hi-IN' | 'en-IN'>('hi-IN');
   const [dragging, setDragging] = useState(false);
+
+  // Real playback state
   const [isPlaying, setIsPlaying] = useState(false);
-  const [playProgress, setPlayProgress] = useState(24);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [durationSec, setDurationSec] = useState(0);
+  const [mockProgress, setMockProgress] = useState(0);
+
+  // Analysis & live mic state
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisStep, setAnalysisStep] = useState(ANALYSIS_STEPS.length);
+  const [isListening, setIsListening] = useState(false);
+  const [liveTranscript, setLiveTranscript] = useState('');
 
-  // Mock playback progression
+  // Clean up object URLs & active mic on unmount
   useEffect(() => {
-    if (!isPlaying) return;
+    return () => {
+      recognitionRef.current?.stop();
+      createdUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  // Sync audio element when selected recording changes
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDurationSec(0);
+    setMockProgress(0);
+    setLiveTranscript(selected.transcript ?? '');
+  }, [selected.id]);
+
+  // Fallback progress animation ONLY for built-in sample clips without real audioUrl
+  useEffect(() => {
+    if (selected.audioUrl || !isPlaying) return;
     const timer = window.setInterval(() => {
-      setPlayProgress((prev) => {
+      setMockProgress((prev) => {
         if (prev >= 100) {
           setIsPlaying(false);
           return 0;
@@ -61,12 +122,53 @@ export function VoiceAnalysisPage() {
       });
     }, 200);
     return () => window.clearInterval(timer);
-  }, [isPlaying]);
+  }, [isPlaying, selected.audioUrl]);
 
-  const runMockAnalysis = (record: VoiceAnalysisRecord) => {
-    setSelected(record);
+  const togglePlayback = async () => {
+    if (selected.audioUrl && audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.pause();
+        setIsPlaying(false);
+      } else {
+        try {
+          await audioRef.current.play();
+          setIsPlaying(true);
+        } catch {
+          pushToast({
+            variant: 'warning',
+            title: 'Playback blocked',
+            description: 'Click play again or check that this audio format is supported by your browser.',
+          });
+        }
+      }
+    } else {
+      setIsPlaying((prev) => !prev);
+    }
+  };
+
+  const resetPlayback = () => {
+    if (selected.audioUrl && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
     setIsPlaying(false);
-    setPlayProgress(0);
+    setCurrentTime(0);
+    setMockProgress(0);
+  };
+
+  const handleSeek = (percent: number) => {
+    if (selected.audioUrl && audioRef.current && durationSec > 0) {
+      const nextTime = (percent / 100) * durationSec;
+      audioRef.current.currentTime = nextTime;
+      setCurrentTime(nextTime);
+    } else {
+      setMockProgress(percent);
+    }
+  };
+
+  const runSampleAnalysis = (record: VoiceAnalysisRecord) => {
+    resetPlayback();
+    setSelected(record);
     setIsAnalyzing(true);
     setAnalysisStep(0);
 
@@ -75,70 +177,164 @@ export function VoiceAnalysisPage() {
         setAnalysisStep(idx + 1);
         if (idx === ANALYSIS_STEPS.length - 1) {
           setIsAnalyzing(false);
-          pushToast({
-            variant:
-              record.classification === 'Potentially Synthetic'
-                ? 'warning'
-                : record.classification === 'Inconclusive'
-                  ? 'info'
-                  : 'success',
-            title: 'Analysis complete (mock)',
-            description: `${record.fileName}: ${record.classification}`,
-          });
         }
-      }, (idx + 1) * 420);
+      }, (idx + 1) * 260);
     });
   };
 
   const handleFileSelected = async (file: File) => {
-    setIsPlaying(false);
-    setPlayProgress(0);
+    resetPlayback();
     setIsAnalyzing(true);
     setAnalysisStep(1);
 
     try {
-      const { record, mode } = await analyzeUploadedRecording(file, uploadTranscript);
+      const langParam = sttLang === 'hi-IN' ? 'hi' : 'en';
+      const { record, mode } = await analyzeUploadedRecording(file, uploadTranscript, langParam);
+      if (record.audioUrl) createdUrlsRef.current.push(record.audioUrl);
+
       setAnalysisStep(3);
       window.setTimeout(() => {
         setSelected(record);
         setSamples((prev) => [record, ...prev.slice(0, 7)]);
+        setLiveTranscript(record.transcript ?? '');
         setAnalysisStep(ANALYSIS_STEPS.length);
         setIsAnalyzing(false);
-        pushToast({
-          variant:
-            record.classification === 'Potentially Synthetic'
-              ? 'warning'
-              : record.classification === 'Inconclusive'
-                ? 'info'
-                : 'success',
-          title: `Classified: ${record.classification} (${record.syntheticProbability.toFixed(0)}%)`,
-          description:
-            mode === 'backend'
-              ? `Analyzed via live EchoTrace API (${record.fileName}).`
-              : `Analyzed via browser Web Audio + rule scanner (${record.fileName}).`,
-        });
-      }, 360);
+
+        if (mode === 'stt') {
+          pushToast({
+            variant: record.classification === 'Potentially Synthetic' ? 'critical' : 'success',
+            title: `Transcribed & classified: ${record.classification}`,
+            description: `Extracted speech and scored ${record.syntheticProbability.toFixed(0)}/100.`,
+          });
+        } else if (mode === 'transcript') {
+          pushToast({
+            variant: record.classification === 'Potentially Synthetic' ? 'critical' : 'info',
+            title: `Classified: ${record.classification} (${record.syntheticProbability.toFixed(0)}%)`,
+            description: 'Audio ready to play + transcript analyzed.',
+          });
+        } else {
+          pushToast({
+            variant: 'warning',
+            title: 'Recording ready to play',
+            description: 'Use "Capture Live Mic" while playing or paste transcript to classify speech.',
+          });
+        }
+      }, 280);
     } catch {
       setIsAnalyzing(false);
       pushToast({
         variant: 'critical',
         title: 'Could not read audio file',
-        description: 'Try uploading a standard WAV, MP3, M4A, or OGG recording.',
+        description: 'Try uploading a standard WAV, MP3, M4A, OGG, or WEBM recording.',
       });
     }
+  };
+
+  const handleReclassifyText = (textOverride?: string) => {
+    const text = (textOverride ?? liveTranscript).trim();
+    if (!text) {
+      pushToast({
+        variant: 'warning',
+        title: 'Transcript is empty',
+        description: 'Capture live mic speech or paste what was said in the call.',
+      });
+      return;
+    }
+
+    const updated = classifyFromTranscript(selected, text, isListening ? 'live_mic' : 'manual');
+    setSelected(updated);
+    setSamples((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    pushToast({
+      variant:
+        updated.classification === 'Potentially Synthetic'
+          ? 'critical'
+          : updated.classification === 'Inconclusive'
+            ? 'warning'
+            : 'success',
+      title: `Updated: ${updated.classification} (${updated.syntheticProbability.toFixed(0)}%)`,
+      description: `NLP fraud score: ${updated.nlpRiskScore ?? 0}/100`,
+    });
+  };
+
+  const toggleLiveMic = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      pushToast({
+        variant: 'warning',
+        title: 'Browser speech recognition unavailable',
+        description: 'Open in Chrome or Edge for live microphone transcription.',
+      });
+      return;
+    }
+
+    const recognition = new Ctor();
+    recognition.lang = sttLang;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onresult = (ev) => {
+      let combined = '';
+      for (let i = 0; i < ev.results.length; i++) {
+        combined += ev.results[i][0].transcript + ' ';
+      }
+      const cleaned = combined.trim();
+      setLiveTranscript(cleaned);
+      if (cleaned.length >= 6) {
+        const updated = classifyFromTranscript(selected, cleaned, 'live_mic');
+        setSelected(updated);
+        setSamples((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      }
+    };
+
+    recognition.onerror = (ev) => {
+      setIsListening(false);
+      if (ev.error && ev.error !== 'no-speech' && ev.error !== 'aborted') {
+        pushToast({
+          variant: 'warning',
+          title: 'Microphone capture stopped',
+          description: `Speech error: ${ev.error}. Ensure microphone permission is allowed.`,
+        });
+      }
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
+    setIsListening(true);
+    pushToast({
+      variant: 'info',
+      title: `Live Mic active (${sttLang === 'hi-IN' ? 'Hindi' : 'English India'})`,
+      description: 'Speak or play your uploaded recording to transcribe and classify in real time.',
+    });
   };
 
   const onDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragging(false);
     const file = e.dataTransfer.files?.[0];
-    if (file) handleFileSelected(file);
+    if (file) void handleFileSelected(file);
   };
 
   const onFileInput = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) handleFileSelected(file);
+    if (file) void handleFileSelected(file);
+    e.target.value = '';
   };
+
+  const progressPct = selected.audioUrl
+    ? durationSec > 0
+      ? Math.min(100, (currentTime / durationSec) * 100)
+      : 0
+    : mockProgress;
 
   const tone =
     selected.classification === 'Potentially Synthetic'
@@ -155,16 +351,28 @@ export function VoiceAnalysisPage() {
         : 'nominal';
 
   return (
-    <AppLayout title="Voice Analysis" breadcrumb="Acoustic Workspace">
+    <AppLayout title="Voice Analysis" breadcrumb="Real-Time Audio & Speech">
       <div className="space-y-5">
-        {/* Probabilistic Disclaimer */}
+        {/* Hidden real HTML5 audio player bound to uploaded recording */}
+        {selected.audioUrl && (
+          <audio
+            ref={audioRef}
+            src={selected.audioUrl}
+            preload="metadata"
+            onLoadedMetadata={(e) => setDurationSec(e.currentTarget.duration || 0)}
+            onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+            onEnded={() => setIsPlaying(false)}
+          />
+        )}
+
         <div className="flex items-start gap-2.5 rounded-md border border-et-border bg-et-surface px-4 py-2.5 text-[12px] text-et-text-secondary">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-et-cyan" aria-hidden="true" />
           <p>
-            <span className="font-medium text-et-text">Probabilistic Advisory:</span> AI voice
-            detection results are probabilistic decision-support indicators and do not
-            independently establish fraud or authenticity. All analysis here uses frontend mock
-            states.
+            Upload any call recording to <strong className="text-et-text">listen directly</strong>,{' '}
+            <strong className="text-et-text">extract speech text</strong> (via Cloud STT when{' '}
+            <code className="font-mono text-[10.5px] text-et-cyan">GEMINI_API_KEY</code> is set,
+            or live browser microphone capture in <strong className="text-et-text">Hindi / English</strong>),
+            and classify scam patterns in real time.
           </p>
         </div>
 
@@ -177,13 +385,13 @@ export function VoiceAnalysisPage() {
                   <h2 className="text-[13.5px] font-semibold text-et-text">Upload Recording</h2>
                   <InfoTip
                     title="Upload Audio"
-                    text="Drop any local audio file to simulate the EchoTrace inspection flow. Files stay in your browser and are never transmitted."
+                    text="Drop any WAV, MP3, M4A, OGG, or WEBM file to play it back immediately and run acoustic + speech fraud analysis."
                     align="left"
                   />
                 </div>
                 <span className="font-mono text-[10px] text-et-text-muted">WAV · MP3 · M4A · OGG</span>
               </CardHeader>
-              <CardBody className="p-4">
+              <CardBody className="space-y-3 p-4">
                 <div
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -198,18 +406,18 @@ export function VoiceAnalysisPage() {
                     if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
                   }}
                   className={cn(
-                    'flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-4 py-7 text-center transition-colors',
+                    'flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-4 py-6 text-center transition-colors',
                     dragging
                       ? 'border-et-cyan bg-et-cyan/10'
                       : 'border-et-border-strong bg-et-bg hover:border-et-cyan/60'
                   )}
                 >
                   <Upload className="h-5 w-5 text-et-cyan" aria-hidden="true" />
-                  <p className="mt-2.5 text-[13px] font-medium text-et-text">
-                    Drag & drop audio file, or click to browse
+                  <p className="mt-2 text-[13px] font-medium text-et-text">
+                    Drag &amp; drop recording, or click to upload
                   </p>
-                  <p className="mt-1 text-[11.5px] text-et-text-muted">
-                    Client-side mock inspection · Max 50 MB
+                  <p className="mt-1 text-[11px] text-et-text-muted">
+                    Instant playback + speech fraud screening · Max 25 MB
                   </p>
                   <input
                     ref={fileInputRef}
@@ -219,15 +427,47 @@ export function VoiceAnalysisPage() {
                     className="hidden"
                   />
                 </div>
-                <div className="mt-3">
+
+                {/* Language selector */}
+                <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                  <span className="text-et-text-secondary">Speech language:</span>
+                  <div className="inline-flex rounded border border-et-border bg-et-bg p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setSttLang('hi-IN')}
+                      className={cn(
+                        'cursor-pointer rounded-sm px-2.5 py-1 font-mono text-[10.5px] transition-colors',
+                        sttLang === 'hi-IN'
+                          ? 'bg-et-elevated text-et-cyan'
+                          : 'text-et-text-muted hover:text-et-text'
+                      )}
+                    >
+                      Hindi (hi-IN)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSttLang('en-IN')}
+                      className={cn(
+                        'cursor-pointer rounded-sm px-2.5 py-1 font-mono text-[10.5px] transition-colors',
+                        sttLang === 'en-IN'
+                          ? 'bg-et-elevated text-et-cyan'
+                          : 'text-et-text-muted hover:text-et-text'
+                      )}
+                    >
+                      English (en-IN)
+                    </button>
+                  </div>
+                </div>
+
+                <div>
                   <label className="mb-1 block text-[11.5px] font-medium text-et-text-secondary">
-                    Optional call transcript (improves fraud categorization)
+                    Optional transcript before upload
                   </label>
                   <textarea
                     rows={2}
                     value={uploadTranscript}
                     onChange={(e) => setUploadTranscript(e.target.value)}
-                    placeholder="Paste what the caller said (English / Hinglish), e.g. 'Urgent transfer via UPI, don't tell anyone...'"
+                    placeholder="Optional: paste Hindi, Hinglish, or English words heard..."
                     className="w-full rounded-md border border-et-border bg-et-bg px-3 py-2 text-[12px] text-et-text placeholder:text-et-text-muted focus:border-et-cyan focus:outline-none"
                   />
                 </div>
@@ -236,14 +476,7 @@ export function VoiceAnalysisPage() {
 
             <Card>
               <CardHeader className="px-4 py-3">
-                <div className="flex items-center gap-1.5">
-                  <h2 className="text-[13.5px] font-semibold text-et-text">Sample Recordings</h2>
-                  <InfoTip
-                    title="Sample Library"
-                    text="Select any pre-loaded demonstration clip to run the simulated multi-stage inspection pipeline."
-                    align="left"
-                  />
-                </div>
+                <h2 className="text-[13.5px] font-semibold text-et-text">Recordings Queue</h2>
               </CardHeader>
               <div className="divide-y divide-et-border">
                 {samples.map((rec) => {
@@ -252,7 +485,7 @@ export function VoiceAnalysisPage() {
                     <button
                       key={rec.id}
                       type="button"
-                      onClick={() => runMockAnalysis(rec)}
+                      onClick={() => runSampleAnalysis(rec)}
                       className={cn(
                         'flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors',
                         active ? 'bg-et-elevated' : 'hover:bg-et-surface'
@@ -271,7 +504,7 @@ export function VoiceAnalysisPage() {
                             {rec.title}
                           </p>
                           <p className="truncate font-mono text-[10.5px] text-et-text-muted tabular">
-                            {rec.format} · {rec.duration} · {rec.size}
+                            {rec.format} · {rec.duration} · {rec.audioUrl ? 'Playable' : rec.size}
                           </p>
                         </div>
                       </div>
@@ -293,7 +526,7 @@ export function VoiceAnalysisPage() {
             </Card>
           </div>
 
-          {/* Right: Pulse Waveform Player + Analysis Results */}
+          {/* Right: Real Audio Player + Live Transcript + Results */}
           <div className="space-y-4 lg:col-span-7">
             <Card>
               <CardHeader className="px-4 py-3">
@@ -306,7 +539,11 @@ export function VoiceAnalysisPage() {
                   </p>
                 </div>
                 <Badge tone={tone} dot>
-                  {isAnalyzing ? 'Analyzing...' : selected.classification}
+                  {isAnalyzing
+                    ? 'Analyzing...'
+                    : selected.classification === 'Potentially Synthetic'
+                      ? 'High Fraud Risk'
+                      : selected.classification}
                 </Badge>
               </CardHeader>
 
@@ -315,18 +552,18 @@ export function VoiceAnalysisPage() {
                 <div className="rounded-md border border-et-border bg-et-bg px-3 py-2">
                   <PulseWaveform
                     variant={isAnalyzing ? 'nominal' : waveVariant}
-                    height={112}
-                    active={isPlaying || isAnalyzing}
-                    speed={isPlaying ? 1.35 : 0.9}
+                    height={104}
+                    active={isPlaying || isAnalyzing || isListening}
+                    speed={isPlaying || isListening ? 1.35 : 0.85}
                   />
                 </div>
 
-                {/* Mock playback controls */}
-                <div className="flex flex-wrap items-center gap-3">
+                {/* Real seekable audio player controls */}
+                <div className="flex flex-wrap items-center gap-2.5">
                   <Button
-                    variant="secondary"
+                    variant="primary"
                     size="sm"
-                    onClick={() => setIsPlaying((prev) => !prev)}
+                    onClick={() => void togglePlayback()}
                     leftIcon={
                       isPlaying ? (
                         <Pause className="h-3.5 w-3.5" />
@@ -335,50 +572,60 @@ export function VoiceAnalysisPage() {
                       )
                     }
                   >
-                    {isPlaying ? 'Pause' : 'Play Mock'}
+                    {selected.audioUrl
+                      ? isPlaying
+                        ? 'Pause Audio'
+                        : 'Play Recording'
+                      : isPlaying
+                        ? 'Pause Preview'
+                        : 'Play Preview'}
                   </Button>
+
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsPlaying(false);
-                      setPlayProgress(0);
-                    }}
+                    onClick={resetPlayback}
                     aria-label="Reset playback"
                     className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-et-border bg-et-surface text-et-text-secondary hover:text-et-text"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                   </button>
-                  <div className="flex min-w-[140px] flex-1 items-center gap-2.5">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-et-elevated">
-                      <div
-                        className="h-full bg-et-cyan transition-all duration-150"
-                        style={{ width: `${playProgress}%` }}
-                      />
-                    </div>
-                    <span className="font-mono text-[11px] text-et-text-muted tabular">
-                      {selected.duration}
+
+                  <div className="flex min-w-[140px] flex-1 items-center gap-2">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={0.5}
+                      value={progressPct}
+                      onChange={(e) => handleSeek(Number(e.target.value))}
+                      aria-label="Audio playback progress"
+                      className="h-1.5 flex-1 cursor-pointer accent-[#22D3EE]"
+                    />
+                    <span className="shrink-0 font-mono text-[10.5px] text-et-text-muted tabular">
+                      {selected.audioUrl
+                        ? `${formatAudioTime(currentTime)} / ${formatAudioTime(durationSec)}`
+                        : selected.duration}
                     </span>
                   </div>
+
                   <Button
-                    variant="outline"
+                    variant={isListening ? 'danger' : 'secondary'}
                     size="sm"
-                    disabled={isAnalyzing}
-                    onClick={() => runMockAnalysis(selected)}
+                    onClick={toggleLiveMic}
+                    leftIcon={
+                      isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />
+                    }
                   >
-                    Re-Analyze
+                    {isListening ? 'Stop Mic' : 'Capture Live Mic'}
                   </Button>
                 </div>
 
-                {/* Progress stages while analyzing */}
+                {/* Progress steps while analyzing */}
                 {isAnalyzing && (
                   <div className="space-y-1.5 rounded-md border border-et-cyan/30 bg-et-bg p-3">
                     {ANALYSIS_STEPS.map((label, idx) => (
                       <div key={label} className="flex items-center justify-between text-[12px]">
-                        <span
-                          className={
-                            idx < analysisStep ? 'text-et-text' : 'text-et-text-muted'
-                          }
-                        >
+                        <span className={idx < analysisStep ? 'text-et-text' : 'text-et-text-muted'}>
                           {label}
                         </span>
                         <span className="font-mono text-[10px] text-et-cyan uppercase">
@@ -389,16 +636,73 @@ export function VoiceAnalysisPage() {
                   </div>
                 )}
 
+                {/* Extracted Transcript & Real-Time Classification Panel */}
+                <div className="rounded-md border border-et-border bg-et-secondary p-3.5">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-et-cyan" aria-hidden="true" />
+                      <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
+                        Extracted Speech Transcript (Real-Time)
+                      </p>
+                    </div>
+                    <Badge
+                      tone={
+                        isListening
+                          ? 'critical'
+                          : selected.transcriptionStatus === 'transcribed' ||
+                              selected.transcriptionStatus === 'live_mic'
+                            ? 'success'
+                            : 'warning'
+                      }
+                    >
+                      {isListening
+                        ? 'Listening Live...'
+                        : selected.transcriptionStatus === 'transcribed'
+                          ? 'Cloud STT'
+                          : selected.transcriptionStatus === 'live_mic'
+                            ? 'Live Mic'
+                            : selected.transcriptionStatus === 'manual'
+                              ? 'Text Supplied'
+                              : 'Needs Transcript'}
+                    </Badge>
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    value={liveTranscript}
+                    onChange={(e) => setLiveTranscript(e.target.value)}
+                    placeholder="Speech text appears here automatically during Live Mic capture or Cloud STT. You can also paste Hindi, Hinglish, or English words here and click Classify Text."
+                    className="w-full rounded-md border border-et-border bg-et-bg px-3 py-2 text-[12.5px] leading-relaxed text-et-text placeholder:text-et-text-muted focus:border-et-cyan focus:outline-none"
+                  />
+
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1">
+                      {(selected.matchedPhrases ?? []).slice(0, 6).map((phrase) => (
+                        <Badge key={phrase} tone="critical">
+                          {phrase}
+                        </Badge>
+                      ))}
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleReclassifyText()}
+                    >
+                      Classify Text
+                    </Button>
+                  </div>
+                </div>
+
                 {/* Result KPIs */}
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   <div className="rounded-md border border-et-border bg-et-secondary p-3">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
-                        Synthetic Prob.
+                        Fraud Risk Score
                       </span>
                       <InfoTip
-                        title="Synthetic Probability"
-                        text="Mock score estimating likelihood of neural synthesis or voice conversion. Treat high values as a prompt to verify out-of-band."
+                        title="Combined Fraud Score"
+                        text="Combines extracted speech NLP risk (Hindi/Hinglish/English) with real audio signal properties. Untranscribed audio is honestly held as Inconclusive."
                       />
                     </div>
                     <p
@@ -416,15 +720,9 @@ export function VoiceAnalysisPage() {
                   </div>
 
                   <div className="rounded-md border border-et-border bg-et-secondary p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
-                        Confidence
-                      </span>
-                      <InfoTip
-                        title="Confidence Score"
-                        text="Indicates signal quality and bandwidth sufficiency for the classification estimate."
-                      />
-                    </div>
+                    <span className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
+                      Confidence
+                    </span>
                     <p className="mt-1 font-mono text-[20px] font-semibold text-et-text tabular">
                       {selected.confidenceScore.toFixed(1)}%
                     </p>
@@ -454,12 +752,12 @@ export function VoiceAnalysisPage() {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="rounded-md border border-et-border bg-et-secondary p-3.5">
                     <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
-                      Detected Anomalies
+                      Detected Anomalies &amp; Red Flags
                     </p>
                     {selected.anomalies.length === 0 ? (
                       <p className="mt-2 flex items-center gap-1.5 text-[12px] text-et-success">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>No synthetic anomalies flagged</span>
+                        <span>No anomalies flagged</span>
                       </p>
                     ) : (
                       <ul className="mt-2 space-y-1.5">
@@ -481,7 +779,7 @@ export function VoiceAnalysisPage() {
 
                   <div className="rounded-md border border-et-border bg-et-secondary p-3.5">
                     <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
-                      Audio Integrity Checks
+                      Audio &amp; Speech Checks
                     </p>
                     <ul className="mt-2 space-y-1.5">
                       {selected.integrityChecks.map((check) => (
@@ -515,4 +813,3 @@ export function VoiceAnalysisPage() {
     </AppLayout>
   );
 }
-

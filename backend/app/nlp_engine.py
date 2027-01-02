@@ -27,6 +27,7 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "last chance", "account will be blocked", "will be frozen", "right away",
             "jaldi", "turant", "abhi ke abhi", "abhi bhej", "abhi transfer",
             "time nahi hai", "bahut zaroori", "fauran", "ekdam", "minute mein",
+            "जल्दी", "तुरंत", "अभी भेजो", "अभी भेज", "समय नहीं", "फौरन",
         ],
     },
     {
@@ -37,15 +38,16 @@ PATTERN_RULES: list[dict[str, Any]] = [
         "description": "Requests an immediate UPI, wire, QR, cash, or bank transfer.",
         "phrases": [
             "send money", "transfer money", "transfer funds", "wire transfer",
-            "rtgs", "neft", "imps", "upi", "gpay", "google pay", "phonepe", "paytm",
+            "rtgs", "neft", "imps", "upi", "upi kar", "upi kar do", "gpay", "google pay", "phonepe", "paytm",
             "bank account", "account number", "ifsc", "qr code", "scan qr",
             "release payment", "clear the invoice", "escrow account", "pay now",
             "paise bhej", "paise transfer", "paisa chahiye", "cash chahiye",
-            "scan kar", "bhej do", "transfer kar do", "crypto", "bitcoin", "usdt",
+            "scan kar", "bhej do", "bhejo", "transfer kar do", "crypto", "bitcoin", "usdt",
             "rupee", "rupees", "ruppe", "ruppes", "rupiya", "get rid of",
             "settle the matter", "settle this matter", "close this case",
             "clear your name", "drop the case", "pay fine", "pay penalty",
             "pay to release", "bribe", "send cash", "wire me",
+            "पैसे भेजो", "पैसे भेज", "भेज दो", "भेजो", "ट्रांसफर", "यूपीआई", "रुपये", "रुपए", "खाता",
         ],
     },
     {
@@ -60,11 +62,12 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "cyber help", "cyber crime", "cyber police", "cyber dept", "cyber department",
             "calling from cyber", "fir registered", "money laundering", "illegal parcel",
             "drugs parcel", "fedex parcel", "drug", "drugs", "contraband", "cocaine",
-            "mdma", "heroin", "airport", "parcel", "seized", "caught", "detained",
+            "mdma", "heroin", "airport", "parcel", "seized", "caught", "pakda", "pakda gaya", "detained",
             "confiscated", "warrant issued", "legal action", "penalty", "jail", "prison",
             "court order", "audit escalation", "falls on you", "freeze your account",
             "suspend your account", "case darj", "thana", "inspector", "giraftar",
             "notice bhej", "rbi compliance", "income tax", "raid",
+            "पार्सल", "एयरपोर्ट", "पकड़ा", "ड्रग्स", "ड्रग", "सीबीआई", "साइबर सेल", "पुलिस", "गिरफ्तार", "वारंट", "जेल",
         ],
     },
     {
@@ -80,6 +83,7 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "please don't panic", "trust me", "begging you", "life is at risk",
             "mushkil", "madad karo", "bachao", "zindagi", "mar jaunga", "darr lag",
             "doctor ne kaha", "please bhai", "ro raha", "ro rahi",
+            "डर", "डर लग", "बचाओ", "मदद", "अस्पताल", "एक्सीडेंट", "खतरा",
         ],
     },
     {
@@ -110,6 +114,7 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "quicksupport", "screen share", "share your screen", "download apk",
             "install app", "verification code", "kyc update", "click the link",
             "aadhaar number", "pan card", "code bhej", "pin bata", "link click",
+            "ओटीपी", "पिन", "पासवर्ड", "कोड बता", "बता देना",
         ],
     },
     {
@@ -125,6 +130,7 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "in a meeting can't take calls", "don't call my old number",
             "mera phone kharab", "dusra number", "naya number", "papa main hoon",
             "mummy main hoon", "main tera bhai", "dost ka phone", "meri awaz",
+            "bhaiya", "भैया", "पापा", "मम्मी",
         ],
     },
     {
@@ -147,6 +153,7 @@ PATTERN_RULES: list[dict[str, Any]] = [
 AMOUNT_REGEX = re.compile(
     r"(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?(?:\s?(?:k|lakh|lac|crore|cr|thousand))?"
     r"|\b[\d,]+(?:\.\d+)?\s?(?:lakh|lac|crore|thousand|rupees?|ruppes?|rupiya|rs\.?|inr)\b"
+    r"|\b[\d,]+(?:\.\d+)?\s?(?:रुपये|रुपए|हज़ार|हजार|लाख|करोड़)"
     r"|\b(?:send|pay|transfer)\s+(?:₹|rs\.?|inr)?\s?[\d,]{3,}\b",
     re.IGNORECASE,
 )
@@ -236,8 +243,8 @@ def _find_phrase_spans(text: str, phrase: str) -> list[tuple[int, int, str]]:
     """Find non-overlapping case-insensitive matches for a phrase with word boundaries."""
     escaped = re.escape(phrase)
     # Only enforce leading/trailing word boundary when phrase starts/ends with word char
-    prefix = r"(?<!\w)" if phrase and phrase[0].isalnum() else ""
-    suffix = r"(?!\w)" if phrase and phrase[-1].isalnum() else ""
+    prefix = r"(?<!\w)" if phrase and phrase[0].isascii() and phrase[0].isalnum() else ""
+    suffix = r"(?!\w)" if phrase and phrase[-1].isascii() and phrase[-1].isalnum() else ""
     pattern = re.compile(f"{prefix}{escaped}{suffix}", re.IGNORECASE)
     return [(m.start(), m.end(), m.group(0)) for m in pattern.finditer(text)]
 

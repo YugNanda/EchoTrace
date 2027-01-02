@@ -1,9 +1,8 @@
 import { analyzeLocalTranscript } from '@/lib/localNlp';
-import { getApiBaseUrl, getStoredTokens } from '@/lib/api';
 import type { VoiceAnalysisRecord, VoiceClassification } from '@/types/phase2';
 
-function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 0) return '00:00';
+export function formatAudioTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
   const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
   const ss = String(Math.floor(seconds % 60)).padStart(2, '0');
   return `${mm}:${ss}`;
@@ -42,7 +41,8 @@ async function decodeRealAudioMetrics(file: File) {
 
   try {
     const AudioCtx =
-      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (AudioCtx) {
       const ctx = new AudioCtx();
       try {
@@ -70,269 +70,319 @@ async function decodeRealAudioMetrics(file: File) {
       }
     }
   } catch {
-    // Some codecs may not decode in-browser; fallback to byte heuristics
+    // Codec may not decode in-browser; HTML5 <audio> can still play many formats
   }
 
   return { decoded, durationSec, sampleRate, channels, rms, peak, silenceRatio, entropy };
 }
 
-interface BackendUploadResponse {
-  success?: boolean;
-  data?: {
-    id?: string;
-    riskLevel?: string;
-    cloneProbability?: number;
-    combinedRiskScore?: number;
-    manipulationScore?: number;
-    explanations?: string[];
-    recommendedAction?: string;
-    audioFingerprint?: string;
-    mlEngine?: string;
-    detectedPatterns?: Array<{ label?: string }>;
-  };
+interface TranscribeApiResponse {
+  fileName: string;
+  sizeBytes: number;
+  mimeType: string;
+  transcript: string;
+  transcriptionStatus: 'transcribed' | 'manual' | 'needs_api_key';
+  sttEngine: string;
+  sttNote?: string;
+  analysis?: {
+    riskScore: number;
+    riskLevel: string;
+    verdict: string;
+    detectedPatterns: Array<{
+      code: string;
+      label: string;
+      matchedPhrases: string[];
+      description: string;
+    }>;
+    extractedEntities: {
+      amounts: string[];
+      upiIds: string[];
+      phones: string[];
+    };
+    explanations: string[];
+  } | null;
 }
 
-/**
- * Analyzes an uploaded recording using:
- * 1. Live Node/Express backend `/api/v1/analysis/upload` (if authenticated & reachable)
- * 2. Real browser Web Audio API decoding + byte-entropy heuristic + optional NLP transcript scan
- *
- * NOTE: Acoustic scoring is heuristic signal analysis, not a trained neural deepfake detector.
- */
-export async function analyzeUploadedRecording(
-  file: File,
-  transcript = ''
-): Promise<{ record: VoiceAnalysisRecord; mode: 'backend' | 'local-signal' }> {
-  const ext = file.name.split('.').pop()?.toUpperCase() || 'AUDIO';
-  const sizeMB = Math.max(0.01, file.size / (1024 * 1024));
-  const metrics = await decodeRealAudioMetrics(file);
-  const nlp = transcript.trim()
-    ? analyzeLocalTranscript({
-        transcript,
-        callerLabel: file.name,
-        channel: 'Uploaded Recording',
-      })
-    : null;
+export function classifyFromTranscript(
+  baseRecord: VoiceAnalysisRecord,
+  transcript: string,
+  sourceStatus: 'transcribed' | 'live_mic' | 'manual'
+): VoiceAnalysisRecord {
+  const nlp = analyzeLocalTranscript({
+    transcript,
+    callerLabel: baseRecord.fileName,
+    channel: 'Uploaded Recording',
+  });
 
-  // Attempt real backend upload if authenticated & API reachable
-  const baseUrl = getApiBaseUrl();
-  const tokens = getStoredTokens();
-  if (baseUrl && tokens?.accessToken) {
-    try {
-      const form = new FormData();
-      form.append('audio', file);
-      if (transcript.trim()) form.append('transcript', transcript.trim());
-      form.append('callerLabel', file.name);
-
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 9000);
-      try {
-        const res = await fetch(`${baseUrl}/analysis/upload`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${tokens.accessToken}` },
-          body: form,
-          signal: controller.signal,
-        });
-        if (res.ok) {
-          const json = (await res.json()) as BackendUploadResponse;
-          const d = json.data;
-          if (d) {
-            const probPct = Number(((d.cloneProbability ?? 0.5) * 100).toFixed(1));
-            const combined = d.combinedRiskScore ?? Math.round(probPct);
-            const classification: VoiceClassification =
-              combined >= 65 || probPct >= 65
-                ? 'Potentially Synthetic'
-                : combined >= 38 || probPct >= 38
-                  ? 'Inconclusive'
-                  : 'Likely Authentic';
-
-            return {
-              mode: 'backend',
-              record: {
-                id: d.id || `ET-VA-${Math.floor(5000 + Math.random() * 900)}`,
-                title: `Uploaded Recording · ${file.name}`,
-                fileName: file.name,
-                source: `Backend API (${d.mlEngine || 'heuristic'})`,
-                date: 'Just now',
-                duration: metrics.decoded ? formatDuration(metrics.durationSec) : 'Auto',
-                format: ext,
-                sampleRate: metrics.sampleRate
-                  ? `${(metrics.sampleRate / 1000).toFixed(1)} kHz`
-                  : 'Measured server-side',
-                size: `${sizeMB.toFixed(2)} MB`,
-                syntheticProbability: probPct,
-                confidenceScore: metrics.decoded ? 84.5 : 71.0,
-                classification,
-                integrityStatus:
-                  classification === 'Potentially Synthetic'
-                    ? 'Flagged'
-                    : classification === 'Inconclusive'
-                      ? 'Warning'
-                      : 'Verified',
-                anomalies: [
-                  ...(d.explanations ?? []),
-                  ...(nlp?.analysis.explanations ?? []),
-                ].slice(0, 6),
-                summary: `Backend analyzed ${file.name} (decision: ${d.recommendedAction || 'REVIEW'}, combined risk: ${combined}/100). ${
-                  d.mlEngine === 'ml_service'
-                    ? 'Scored by connected ML service.'
-                    : 'Scored by heuristic acoustic + NLP fallback (connect ML_SERVICE_URL for deepfake neural inference).'
-                }`,
-                integrityChecks: [
-                  {
-                    label: 'Audio Decoding',
-                    status: metrics.decoded ? 'pass' : 'warn',
-                    detail: metrics.decoded ? `${metrics.channels} ch decoded` : 'Header proxy only',
-                  },
-                  {
-                    label: 'Dynamic Energy',
-                    status: metrics.rms > 0.02 ? 'pass' : 'warn',
-                    detail: metrics.decoded ? `RMS ${metrics.rms.toFixed(3)}` : `Entropy ${metrics.entropy}`,
-                  },
-                  {
-                    label: 'Silence Ratio',
-                    status: metrics.silenceRatio > 0.55 ? 'warn' : 'pass',
-                    detail: metrics.decoded ? `${(metrics.silenceRatio * 100).toFixed(0)}% quiet frames` : 'N/A',
-                  },
-                  {
-                    label: 'NLP Phrase Check',
-                    status: nlp && nlp.analysis.riskScore >= 50 ? 'fail' : nlp ? 'pass' : 'warn',
-                    detail: nlp
-                      ? `${nlp.analysis.detectedPatterns.length} pattern(s) flagged`
-                      : 'No transcript provided',
-                  },
-                ],
-              },
-            };
-          }
-        }
-      } finally {
-        window.clearTimeout(timer);
-      }
-    } catch {
-      // Fall through cleanly to real browser-side signal analysis
-    }
-  }
-
-  // Real browser-side Web Audio + byte-entropy + filename + NLP heuristic categorization
-  const anomalies: string[] = [];
-  let score = 18;
-  const lowerName = file.name.toLowerCase();
-
-  if (metrics.decoded) {
-    if (metrics.sampleRate > 0 && metrics.sampleRate <= 16000) {
-      score += 18;
-      anomalies.push(`Narrowband sample rate (${metrics.sampleRate} Hz) limits high-frequency vocoder checks`);
-    }
-    if (metrics.silenceRatio > 0.52) {
-      score += 16;
-      anomalies.push(`Elevated silence ratio (${(metrics.silenceRatio * 100).toFixed(0)}%) — possible stitched/scripted pauses`);
-    }
-    if (metrics.rms < 0.025) {
-      score += 10;
-      anomalies.push(`Low RMS signal energy (${metrics.rms.toFixed(3)}) — compressed or heavily gated recording`);
-    }
-    if (metrics.peak > 0.985) {
-      score += 8;
-      anomalies.push('Hard amplitude clipping detected near 0 dBFS');
-    }
-    if (metrics.durationSec < 4) {
-      score += 12;
-      anomalies.push(`Short recording (${metrics.durationSec.toFixed(1)}s) lowers acoustic confidence`);
-    }
-  } else {
-    score += 20;
-    anomalies.push('Browser could not decode waveform directly — evaluated via byte-entropy proxy');
-  }
-
-  if (metrics.entropy > 7.85) {
-    score += 8;
-    anomalies.push(`Very high byte entropy (${metrics.entropy}/8.0) indicates heavy lossy re-encoding`);
-  }
-
-  if (/(fake|clone|synth|tts|scam|urgent|fraud|otp|arrest|wire)/.test(lowerName)) {
-    score += 14;
-    anomalies.push('Filename metadata suggests high-risk/suspicious call context');
-  }
-
-  if (nlp && nlp.analysis.riskScore > 0) {
-    score += Math.round(nlp.analysis.riskScore * 0.45);
-    anomalies.push(...nlp.analysis.explanations.slice(0, 3));
-  }
-
-  const syntheticProbability = Math.min(96, Math.max(6, score));
+  const score = nlp.analysis.riskScore;
   const classification: VoiceClassification =
-    syntheticProbability >= 65
+    score >= 55
       ? 'Potentially Synthetic'
-      : syntheticProbability >= 38
+      : score >= 25
         ? 'Inconclusive'
         : 'Likely Authentic';
 
-  const confidenceScore = metrics.decoded
-    ? Math.min(92, Math.max(60, Math.round(72 + Math.min(20, metrics.durationSec * 1.4))))
-    : 58;
+  const matched = nlp.analysis.detectedPatterns.flatMap((p) => p.matchedPhrases);
+  const anomalies =
+    nlp.analysis.explanations.length > 0
+      ? nlp.analysis.explanations
+      : ['No major scam phrases detected in the captured transcript'];
 
   return {
-    mode: 'local-signal',
+    ...baseRecord,
+    transcript,
+    transcriptionStatus: sourceStatus,
+    nlpRiskScore: score,
+    matchedPhrases: matched.slice(0, 12),
+    extractedAmounts: nlp.analysis.extractedEntities.amounts,
+    syntheticProbability: Math.max(baseRecord.syntheticProbability, score),
+    confidenceScore: Math.max(baseRecord.confidenceScore, Math.min(96, 68 + matched.length * 4)),
+    classification,
+    integrityStatus:
+      classification === 'Potentially Synthetic'
+        ? 'Flagged'
+        : classification === 'Inconclusive'
+          ? 'Warning'
+          : 'Verified',
+    anomalies: anomalies.slice(0, 6),
+    summary: `${
+      sourceStatus === 'live_mic'
+        ? 'Real-time microphone transcript'
+        : sourceStatus === 'transcribed'
+          ? 'Cloud speech-to-text transcript'
+          : 'Provided transcript'
+    } scored ${score}/100 (${nlp.analysis.riskLevel}) across ${nlp.analysis.detectedPatterns.length} scam pattern(s). ${nlp.analysis.verdict}`,
+    integrityChecks: [
+      baseRecord.integrityChecks[0] ?? {
+        label: 'Audio Playback',
+        status: 'pass',
+        detail: 'Playable in browser',
+      },
+      {
+        label: 'Speech Transcript',
+        status: 'pass',
+        detail: `${transcript.split(/\s+/).filter(Boolean).length} words captured`,
+      },
+      {
+        label: 'NLP Fraud Check',
+        status: score >= 55 ? 'fail' : score >= 25 ? 'warn' : 'pass',
+        detail: `${score}/100 (${nlp.analysis.riskLevel})`,
+      },
+      {
+        label: 'Extracted Entities',
+        status: nlp.analysis.extractedEntities.amounts.length > 0 ? 'warn' : 'pass',
+        detail:
+          nlp.analysis.extractedEntities.amounts.length > 0
+            ? nlp.analysis.extractedEntities.amounts.join(', ')
+            : 'No amounts flagged',
+      },
+    ],
+  };
+}
+
+export async function analyzeUploadedRecording(
+  file: File,
+  transcript = '',
+  language: 'auto' | 'hi' | 'en' = 'auto'
+): Promise<{ record: VoiceAnalysisRecord; mode: 'stt' | 'transcript' | 'needs-stt' }> {
+  const ext = file.name.split('.').pop()?.toUpperCase() || 'AUDIO';
+  const sizeMB = Math.max(0.01, file.size / (1024 * 1024));
+  const audioUrl = URL.createObjectURL(file);
+  const metrics = await decodeRealAudioMetrics(file);
+
+  // 1) Try FastAPI real transcription + Hindi/Hinglish/English NLP endpoint
+  const riskBase =
+    (import.meta.env.VITE_RISK_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || '/api';
+
+  let apiResult: TranscribeApiResponse | null = null;
+  try {
+    const form = new FormData();
+    form.append('file', file);
+    if (transcript.trim()) form.append('transcript', transcript.trim());
+    form.append('language', language);
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 30000);
+    try {
+      const res = await fetch(`${riskBase}/audio/transcribe-and-analyze`, {
+        method: 'POST',
+        body: form,
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        apiResult = (await res.json()) as TranscribeApiResponse;
+      }
+    } finally {
+      window.clearTimeout(timer);
+    }
+  } catch {
+    // Fallback cleanly to client-side processing
+  }
+
+  const resolvedTranscript = apiResult?.transcript?.trim() || transcript.trim();
+  const baseAnomalies: string[] = [];
+  if (metrics.decoded) {
+    if (metrics.sampleRate > 0 && metrics.sampleRate <= 16000) {
+      baseAnomalies.push(`Narrowband audio (${metrics.sampleRate} Hz) — typical of compressed phone/WhatsApp calls`);
+    }
+    if (metrics.silenceRatio > 0.52) {
+      baseAnomalies.push(`Elevated silence ratio (${(metrics.silenceRatio * 100).toFixed(0)}%)`);
+    }
+    if (metrics.peak > 0.985) {
+      baseAnomalies.push('Audio clipping detected near 0 dBFS');
+    }
+  }
+
+  // Case A: Real transcript extracted (via Gemini/Whisper STT) or supplied by user
+  if (resolvedTranscript) {
+    const serverAnalysis = apiResult?.analysis;
+    const localFallback = !serverAnalysis
+      ? analyzeLocalTranscript({
+          transcript: resolvedTranscript,
+          callerLabel: file.name,
+          channel: 'Uploaded Recording',
+        }).analysis
+      : null;
+
+    const active = serverAnalysis ?? localFallback!;
+    const score = active.riskScore;
+    const classification: VoiceClassification =
+      score >= 55
+        ? 'Potentially Synthetic'
+        : score >= 25
+          ? 'Inconclusive'
+          : 'Likely Authentic';
+
+    const matched = active.detectedPatterns.flatMap((p) => p.matchedPhrases);
+    const sttStatus =
+      apiResult?.transcriptionStatus === 'transcribed' ? 'transcribed' : 'manual';
+
+    return {
+      mode: sttStatus === 'transcribed' ? 'stt' : 'transcript',
+      record: {
+        id: `ET-VA-${Math.floor(5000 + Math.random() * 900)}`,
+        title: `Uploaded Recording · ${file.name}`,
+        fileName: file.name,
+        source:
+          sttStatus === 'transcribed'
+            ? `Live STT (${apiResult?.sttEngine}) + NLP`
+            : 'Uploaded Audio + Transcript NLP',
+        date: 'Just now',
+        duration: metrics.decoded ? formatAudioTime(metrics.durationSec) : '00:00',
+        format: ext,
+        sampleRate: metrics.sampleRate
+          ? `${(metrics.sampleRate / 1000).toFixed(1)} kHz`
+          : 'Playable',
+        size: `${sizeMB.toFixed(2)} MB`,
+        syntheticProbability: score,
+        confidenceScore: Math.min(96, Math.max(72, 68 + matched.length * 4)),
+        classification,
+        integrityStatus:
+          classification === 'Potentially Synthetic'
+            ? 'Flagged'
+            : classification === 'Inconclusive'
+              ? 'Warning'
+              : 'Verified',
+        anomalies: [...active.explanations, ...baseAnomalies].slice(0, 6),
+        summary: `${
+          sttStatus === 'transcribed'
+            ? `Extracted speech using ${apiResult?.sttEngine} and analyzed spoken content.`
+            : 'Analyzed uploaded recording alongside transcript content.'
+        } Risk score: ${score}/100 (${active.riskLevel}). ${active.verdict}`,
+        integrityChecks: [
+          {
+            label: 'Audio Playback',
+            status: 'pass',
+            detail: metrics.decoded ? `${formatAudioTime(metrics.durationSec)} ready` : 'HTML5 playable',
+          },
+          {
+            label: 'Speech-to-Text',
+            status: 'pass',
+            detail:
+              sttStatus === 'transcribed'
+                ? `${apiResult?.sttEngine}`
+                : 'Transcript supplied',
+          },
+          {
+            label: 'NLP Fraud Check',
+            status: score >= 55 ? 'fail' : score >= 25 ? 'warn' : 'pass',
+            detail: `${score}/100 (${active.riskLevel})`,
+          },
+          {
+            label: 'Amounts / Entities',
+            status: active.extractedEntities.amounts.length > 0 ? 'warn' : 'pass',
+            detail:
+              active.extractedEntities.amounts.length > 0
+                ? active.extractedEntities.amounts.join(', ')
+                : 'None extracted',
+          },
+        ],
+        audioUrl,
+        transcript: resolvedTranscript,
+        transcriptionStatus: sttStatus,
+        matchedPhrases: matched.slice(0, 12),
+        extractedAmounts: active.extractedEntities.amounts,
+        nlpRiskScore: score,
+      },
+    };
+  }
+
+  // Case B: No transcript extracted yet — NEVER falsely claim "Likely Authentic"!
+  return {
+    mode: 'needs-stt',
     record: {
       id: `ET-VA-${Math.floor(5000 + Math.random() * 900)}`,
       title: `Uploaded Recording · ${file.name}`,
       fileName: file.name,
-      source: 'Web Audio Signal Scan',
+      source: 'Audio Ready · Needs Transcript',
       date: 'Just now',
-      duration: metrics.decoded ? formatDuration(metrics.durationSec) : 'Unparsed',
+      duration: metrics.decoded ? formatAudioTime(metrics.durationSec) : '00:00',
       format: ext,
       sampleRate: metrics.sampleRate
         ? `${(metrics.sampleRate / 1000).toFixed(1)} kHz`
-        : 'Unknown',
+        : 'Playable',
       size: `${sizeMB.toFixed(2)} MB`,
-      syntheticProbability,
-      confidenceScore,
-      classification,
-      integrityStatus:
-        classification === 'Potentially Synthetic'
-          ? 'Flagged'
-          : classification === 'Inconclusive'
-            ? 'Warning'
-            : 'Verified',
-      anomalies:
-        anomalies.length > 0
-          ? anomalies
-          : ['No strong heuristic acoustic anomalies detected in uploaded recording'],
-      summary: `Real signal scan completed on ${file.name} (${
-        metrics.decoded
-          ? `${formatDuration(metrics.durationSec)} @ ${(metrics.sampleRate / 1000).toFixed(1)} kHz, RMS ${metrics.rms.toFixed(3)}, entropy ${metrics.entropy}`
-          : `byte entropy ${metrics.entropy}`
-      }). ${
-        nlp
-          ? `Transcript NLP added ${nlp.analysis.riskScore}/100 risk context.`
-          : 'Add an optional call transcript below the upload zone for combined NLP scam phrase scoring.'
-      } Note: heuristic indicator only — verify sensitive requests independently.`,
+      syntheticProbability: 50,
+      confidenceScore: 42,
+      classification: 'Inconclusive',
+      integrityStatus: 'Warning',
+      anomalies: [
+        'Speech text has not been extracted yet — acoustic energy alone cannot detect spoken fraud',
+        'Click "Capture Live Mic" while playing the recording, OR paste what was said, OR configure GEMINI_API_KEY in Vercel for automatic cloud transcription',
+        ...baseAnomalies,
+      ].slice(0, 5),
+      summary:
+        'Your recording is loaded and ready to play right here! Because no cloud STT key (GEMINI_API_KEY / OPENAI_API_KEY) is configured on this deployment yet, EchoTrace refuses to falsely label an untranscribed call as safe. Use "Capture Live Mic" or paste the spoken words below to classify it accurately.',
       integrityChecks: [
         {
-          label: 'Audio Decoding',
-          status: metrics.decoded ? 'pass' : 'warn',
-          detail: metrics.decoded ? `${metrics.channels} channel PCM decoded` : 'Fallback proxy used',
+          label: 'Audio Playback',
+          status: 'pass',
+          detail: metrics.decoded
+            ? `${formatAudioTime(metrics.durationSec)} ready to play`
+            : 'HTML5 playable',
         },
         {
-          label: 'Bandwidth / Rate',
-          status: metrics.sampleRate >= 24000 ? 'pass' : 'warn',
-          detail: metrics.sampleRate ? `${metrics.sampleRate} Hz` : 'Not detected',
+          label: 'Audio Entropy',
+          status: metrics.entropy > 7.85 ? 'warn' : 'pass',
+          detail: `${metrics.entropy}/8.0`,
         },
         {
-          label: 'Silence / Pauses',
-          status: metrics.silenceRatio > 0.52 ? 'warn' : 'pass',
-          detail: metrics.decoded ? `${(metrics.silenceRatio * 100).toFixed(0)}% quiet frames` : 'N/A',
+          label: 'Speech-to-Text',
+          status: 'warn',
+          detail: apiResult?.sttNote || 'Key not set on server',
         },
         {
-          label: 'NLP Phrase Check',
-          status: nlp && nlp.analysis.riskScore >= 50 ? 'fail' : nlp ? 'pass' : 'warn',
-          detail: nlp
-            ? `${nlp.analysis.detectedPatterns.length} pattern(s) matched`
-            : 'Optional transcript empty',
+          label: 'NLP Fraud Check',
+          status: 'warn',
+          detail: 'Waiting for transcript',
         },
       ],
+      audioUrl,
+      transcript: '',
+      transcriptionStatus: 'needs_api_key',
+      matchedPhrases: [],
+      extractedAmounts: [],
+      nlpRiskScore: 0,
     },
   };
 }
-

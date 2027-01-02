@@ -682,3 +682,121 @@ def add_watchlist_indicator(body: WatchlistCreateRequest) -> dict[str, Any]:
         "lastSeenAt": utc_now_iso(),
     }
     return r.insert("watchlist", doc)
+
+
+@app.post("/api/audio/transcribe-and-analyze", tags=["Audio Intelligence"])
+async def transcribe_and_analyze_audio(
+    file: UploadFile = File(...),
+    transcript: str = Form(""),
+    language: str = Form("auto"),
+) -> dict[str, Any]:
+    """Extract speech text from an uploaded recording (via Gemini or OpenAI Whisper if configured)
+    and classify it through the multilingual English/Hinglish/Hindi fraud NLP engine."""
+    import base64
+    import os
+    import httpx
+
+    raw = await file.read()
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Audio file exceeds 25 MB limit.")
+
+    mime = file.content_type or "audio/mpeg"
+    ext = (file.filename or "").lower().rsplit(".", 1)[-1] if "." in (file.filename or "") else ""
+    if mime == "application/octet-stream" or not mime.startswith("audio/"):
+        mime_map = {
+            "wav": "audio/wav",
+            "mp3": "audio/mpeg",
+            "ogg": "audio/ogg",
+            "opus": "audio/ogg",
+            "m4a": "audio/mp4",
+            "aac": "audio/aac",
+            "flac": "audio/flac",
+            "webm": "audio/webm",
+        }
+        mime = mime_map.get(ext, "audio/mpeg")
+
+    extracted = (transcript or "").strip()
+    transcription_status = "manual" if extracted else "needs_api_key"
+    stt_engine = "manual" if extracted else "none"
+    stt_note = ""
+
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    openai_key = os.getenv("OPENAI_API_KEY", "").strip()
+
+    if not extracted and gemini_key:
+        try:
+            b64_audio = base64.b64encode(raw).decode("ascii")
+            lang_hint = (
+                "Transcribe accurately in the spoken language (Hindi, Hinglish, or English)."
+                if language == "auto"
+                else f"Transcribe accurately in {language}."
+            )
+            payload = {
+                "contents": [
+                    {
+                        "parts": [
+                            {
+                                "text": (
+                                    f"{lang_hint} Return ONLY the plain verbatim transcript text, "
+                                    "no commentary, no markdown, no timestamps."
+                                )
+                            },
+                            {"inline_data": {"mime_type": mime, "data": b64_audio}},
+                        ]
+                    }
+                ],
+                "generationConfig": {"temperature": 0},
+            }
+            async with httpx.AsyncClient(timeout=28.0) as client:
+                resp = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_key}",
+                    json=payload,
+                )
+            if resp.status_code == 200:
+                data = resp.json()
+                candidates = data.get("candidates") or []
+                if candidates:
+                    parts = (candidates[0].get("content") or {}).get("parts") or []
+                    text_out = " ".join(p.get("text", "") for p in parts).strip()
+                    if text_out:
+                        extracted = text_out
+                        transcription_status = "transcribed"
+                        stt_engine = "gemini-2.5-flash"
+            else:
+                stt_note = f"Gemini STT returned HTTP {resp.status_code}"
+        except Exception as exc:
+            logger.warning("Gemini transcription failed: %s", exc)
+            stt_note = str(exc)
+
+    if not extracted and openai_key:
+        try:
+            async with httpx.AsyncClient(timeout=28.0) as client:
+                resp = await client.post(
+                    "https://api.openai.com/v1/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {openai_key}"},
+                    files={"file": (file.filename or "audio.mp3", raw, mime)},
+                    data={"model": "whisper-1"},
+                )
+            if resp.status_code == 200:
+                text_out = (resp.json().get("text") or "").strip()
+                if text_out:
+                    extracted = text_out
+                    transcription_status = "transcribed"
+                    stt_engine = "openai-whisper-1"
+            else:
+                stt_note = f"Whisper STT returned HTTP {resp.status_code}"
+        except Exception as exc:
+            logger.warning("Whisper transcription failed: %s", exc)
+            stt_note = str(exc)
+
+    analysis = analyze_conversation(extracted) if extracted else None
+    return {
+        "fileName": file.filename or "recording",
+        "sizeBytes": len(raw),
+        "mimeType": mime,
+        "transcript": extracted,
+        "transcriptionStatus": transcription_status,
+        "sttEngine": stt_engine,
+        "sttNote": stt_note,
+        "analysis": analysis,
+    }

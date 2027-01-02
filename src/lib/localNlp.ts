@@ -26,6 +26,7 @@ const LOCAL_RULES: LocalRule[] = [
       'within 20 minutes', 'within 30 minutes', 'before cutoff', 'no time',
       'last chance', 'account will be blocked', 'will be frozen', 'jaldi',
       'turant', 'abhi ke abhi', 'abhi bhej', 'abhi transfer', 'fauran',
+      'जल्दी', 'तुरंत', 'अभी भेजो', 'फौरन',
     ],
   },
   {
@@ -36,12 +37,13 @@ const LOCAL_RULES: LocalRule[] = [
     description: 'Requests an immediate UPI, wire, QR, or bank transfer.',
     phrases: [
       'send money', 'transfer money', 'transfer funds', 'wire transfer',
-      'rtgs', 'neft', 'imps', 'upi', 'gpay', 'phonepe', 'paytm', 'bank account',
+      'rtgs', 'neft', 'imps', 'upi', 'upi kar', 'gpay', 'phonepe', 'paytm', 'bank account',
       'account number', 'ifsc', 'qr code', 'scan qr', 'release payment',
-      'escrow account', 'pay now', 'paise bhej', 'paise transfer', 'crypto', 'usdt',
-      'rupee', 'rupees', 'ruppe', 'ruppes', 'rupiya', 'get rid of',
+      'escrow account', 'pay now', 'paise bhej', 'paise transfer', 'bhej do', 'bhejo',
+      'crypto', 'usdt', 'rupee', 'rupees', 'ruppe', 'ruppes', 'rupiya', 'get rid of',
       'settle the matter', 'settle this matter', 'close this case',
       'clear your name', 'drop the case', 'pay fine', 'pay penalty', 'bribe',
+      'पैसे भेजो', 'भेज दो', 'भेजो', 'ट्रांसफर', 'यूपीआई', 'रुपये', 'रुपए',
     ],
   },
   {
@@ -55,10 +57,11 @@ const LOCAL_RULES: LocalRule[] = [
       'narcotics', 'narcotic', 'customs', 'supreme court', 'cyber cell',
       'cyber help', 'cyber crime', 'cyber police', 'cyber dept', 'calling from cyber',
       'fir registered', 'money laundering', 'illegal parcel', 'drug', 'drugs',
-      'contraband', 'airport', 'parcel', 'seized', 'caught', 'detained',
+      'contraband', 'airport', 'parcel', 'seized', 'caught', 'pakda', 'detained',
       'confiscated', 'warrant issued', 'legal action', 'penalty', 'jail', 'prison',
       'court order', 'audit escalation', 'falls on you', 'freeze your account',
       'rbi compliance', 'income tax', 'raid',
+      'पार्सल', 'एयरपोर्ट', 'पकड़ा', 'ड्रग्स', 'ड्रग', 'सीबीआई', 'साइबर सेल', 'पुलिस', 'गिरफ्तार',
     ],
   },
   {
@@ -71,7 +74,8 @@ const LOCAL_RULES: LocalRule[] = [
       'accident', 'hospital', 'icu', 'surgery', 'operation', 'bleeding',
       'kidnap', 'kidnapped', 'in danger', 'help me', 'save me', 'scared',
       'bail', 'stranded', 'hurt badly', 'trust me', 'life is at risk',
-      'mushkil', 'madad karo', 'bachao', 'doctor ne kaha',
+      'mushkil', 'madad karo', 'bachao', 'darr lag', 'doctor ne kaha',
+      'डर', 'डर लग', 'बचाओ', 'मदद', 'अस्पताल', 'एक्सीडेंट',
     ],
   },
   {
@@ -97,6 +101,7 @@ const LOCAL_RULES: LocalRule[] = [
       'otp', 'one time password', 'upi pin', 'mpin', 'cvv', 'card number',
       'anydesk', 'teamviewer', 'rustdesk', 'screen share', 'share screen',
       'share the code', 'verification code', 'kyc update', 'aadhaar', 'pan card',
+      'ओटीपी', 'पिन', 'पासवर्ड', 'कोड बता', 'बता देना',
     ],
   },
 ];

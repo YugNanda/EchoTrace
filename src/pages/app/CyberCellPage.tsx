@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/useToast';
 import { riskApi } from '@/lib/riskApi';
@@ -26,6 +27,7 @@ import type {
 import { cn } from '@/lib/utils';
 
 export function CyberCellPage() {
+  const { t } = useLanguage();
   const { theme } = useTheme();
   const { pushToast } = useToast();
 
@@ -176,7 +178,7 @@ export function CyberCellPage() {
   const criticalCount = cases.filter((c) => c.priority === 'Critical').length;
 
   return (
-    <AppLayout title="Cyber Cell Ops" breadcrumb="NetworkX Correlation Dashboard">
+    <AppLayout title={t.moduleTitles.cyberCellTitle} breadcrumb={t.moduleTitles.cyberCellBreadcrumb}>
       <div className="space-y-5">
         <BackendStatusBanner
           online={online}

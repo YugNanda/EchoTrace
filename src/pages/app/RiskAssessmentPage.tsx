@@ -9,6 +9,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
 import { RISK_INDICATOR_OPTIONS } from '@/data/mockPhase2';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useToast } from '@/hooks/useToast';
 import { riskApi } from '@/lib/riskApi';
 import type { RiskAssessResponse, RiskHistoryItem } from '@/types/riskIntel';
@@ -36,6 +37,7 @@ const BREAKDOWN_LABELS: { key: keyof RiskAssessResponse['breakdown']; label: str
 ];
 
 export function RiskAssessmentPage() {
+  const { t } = useLanguage();
   const { pushToast } = useToast();
   const location = useLocation();
   const prefill = (location.state as PrefillState | null) ?? null;
@@ -144,7 +146,7 @@ export function RiskAssessmentPage() {
   }, []);
 
   return (
-    <AppLayout title="Risk Assessment" breadcrumb="Pre-Payment Check">
+    <AppLayout title={t.moduleTitles.riskTitle} breadcrumb={t.moduleTitles.riskBreadcrumb}>
       <div className="space-y-5">
         <BackendStatusBanner
           online={online}

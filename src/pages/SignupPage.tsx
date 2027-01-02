@@ -7,6 +7,7 @@ import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useToast } from '@/hooks/useToast';
 import { evaluatePasswordStrength, isValidEmail } from '@/lib/utils';
@@ -25,6 +26,7 @@ const SCRAMBLE_TARGET = 'PROVISIONED 4C8E';
 export function SignupPage() {
   const navigate = useNavigate();
   const { signUpWithApi } = useAuth();
+  const { t } = useLanguage();
   const { pushToast } = useToast();
   const reducedMotion = useReducedMotion();
 
@@ -138,25 +140,25 @@ export function SignupPage() {
 
   return (
     <AuthLayout
-      panelTitle="Establish a verified workspace for voice protection."
-      panelDescription="Create a local demonstration profile to access voice analysis, live call protection, identity verification, and risk assessment."
+      panelTitle={t.auth.signupPanelTitle}
+      panelDescription={t.auth.signupPanelDesc}
     >
       <div>
         <div className="mb-5">
           <p className="font-mono text-[10.5px] font-medium tracking-[0.1em] text-et-cyan uppercase">
-            Account Enrollment
+            {t.auth.enrollmentEyebrow}
           </p>
           <h2 className="mt-1.5 text-[25px] font-semibold tracking-[-0.025em] text-et-text">
-            Create your account
+            {t.auth.signupHeading}
           </h2>
           <p className="mt-1 text-[13px] text-et-text-secondary">
-            All profile details remain local inside your browser.
+            {t.auth.signupSub}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
           <Input
-            label="Full name"
+            label={t.auth.fullNameLabel}
             name="fullName"
             autoComplete="name"
             placeholder="e.g., Ananya Sharma"
@@ -170,7 +172,7 @@ export function SignupPage() {
           />
 
           <Input
-            label="Work or personal email"
+            label={t.auth.workEmailLabel}
             type="email"
             name="email"
             autoComplete="email"
@@ -186,11 +188,11 @@ export function SignupPage() {
 
           <div>
             <Input
-              label="Password"
+              label={t.auth.passwordLabel}
               type="password"
               name="password"
               autoComplete="new-password"
-              placeholder="Create a strong password"
+              placeholder="••••••••"
               allowPasswordToggle
               value={password}
               onChange={(e) => {
@@ -204,11 +206,11 @@ export function SignupPage() {
           </div>
 
           <Input
-            label="Confirm password"
+            label={t.auth.confirmPasswordLabel}
             type="password"
             name="confirmPassword"
             autoComplete="new-password"
-            placeholder="Re-enter your password"
+            placeholder="••••••••"
             allowPasswordToggle
             value={confirmPassword}
             onChange={(e) => {
@@ -235,13 +237,13 @@ export function SignupPage() {
                 className="mt-0.5 h-3.5 w-3.5 rounded border-et-border bg-et-secondary accent-[#22D3EE]"
               />
               <span>
-                I acknowledge the EchoTrace{' '}
+                {t.auth.termsPrefix}{' '}
                 <span className="text-et-text underline decoration-et-border underline-offset-2">
-                  Terms of Use
+                  {t.auth.termsLabel}
                 </span>{' '}
-                and{' '}
+                {t.auth.andLabel}{' '}
                 <span className="text-et-text underline decoration-et-border underline-offset-2">
-                  Privacy Notice
+                  {t.auth.privacyLabel}
                 </span>
                 .
               </span>
@@ -265,14 +267,14 @@ export function SignupPage() {
             }
             rightIcon={!isScrambling ? <ArrowRight className="h-4 w-4" /> : undefined}
           >
-            {isScrambling ? scrambleLabel : 'Create Account'}
+            {isScrambling ? scrambleLabel : t.common.createAccount}
           </Button>
         </form>
 
         <p className="mt-5 text-center text-[13px] text-et-text-secondary">
-          Already have an account?{' '}
+          {t.auth.haveAccount}{' '}
           <Link to={ROUTES.login} className="font-medium text-et-cyan hover:text-et-sky">
-            Sign in
+            {t.auth.signInLink}
           </Link>
         </p>
       </div>

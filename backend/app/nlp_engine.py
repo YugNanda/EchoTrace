@@ -28,6 +28,9 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "jaldi", "turant", "abhi ke abhi", "abhi bhej", "abhi transfer",
             "time nahi hai", "bahut zaroori", "fauran", "ekdam", "minute mein",
             "जल्दी", "तुरंत", "अभी भेजो", "अभी भेज", "समय नहीं", "फौरन",
+            "তাড়াতাড়ি", "এখনই", "জরুরি", "এখুনি পাঠাও",
+            "உடனே", "அவசரம்", "சீக்கிரம்", "இப்போதே அனுப்பு",
+            "ਜਲਦੀ", "ਤੁਰੰਤ", "ਹੁਣੇ ਭੇਜੋ", "ਐਮਰਜੈਂਸੀ",
         ],
     },
     {
@@ -48,6 +51,9 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "clear your name", "drop the case", "pay fine", "pay penalty",
             "pay to release", "bribe", "send cash", "wire me",
             "पैसे भेजो", "पैसे भेज", "भेज दो", "भेजो", "ट्रांसफर", "यूपीआई", "रुपये", "रुपए", "खाता",
+            "টাকা পাঠাও", "পাঠিয়ে দাও", "টাকা", "ট্রান্সফার", "ইউপিআই", "রুপি",
+            "பணம் அனுப்பு", "ரூபாய்", "பணம்", "அனுப்பு", "யூபிஐ",
+            "ਪੈਸੇ ਭੇਜੋ", "ਭੇਜ ਦਿਓ", "ਰੁਪਏ", "ਟ੍ਰਾਂਸਫਰ", "ਯੂਪੀਆਈ",
         ],
     },
     {
@@ -68,6 +74,9 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "suspend your account", "case darj", "thana", "inspector", "giraftar",
             "notice bhej", "rbi compliance", "income tax", "raid",
             "पार्सल", "एयरपोर्ट", "पकड़ा", "ड्रग्स", "ड्रग", "सीबीआई", "साइबर सेल", "पुलिस", "गिरफ्तार", "वारंट", "जेल",
+            "পার্সেল", "বিমানবন্দর", "মাদক", "পুলিশ", "সিবিআই", "গ্রেপ্তার", "সাইবার সেল", "ধরা পড়েছে",
+            "பார்சல்", "விமான நிலையம்", "போதை", "போலீஸ்", "சிபிஐ", "கைது", "சைபர்", "பிடிபட்டது",
+            "ਪਾਰਸਲ", "ਏਅਰਪੋਰਟ", "ਡਰੱਗ", "ਪੁਲਿਸ", "ਸੀਬੀਆਈ", "ਗ੍ਰਿਫ਼ਤਾਰ", "ਸਾਈਬਰ ਸੈੱਲ", "ਫੜਿਆ",
         ],
     },
     {
@@ -84,6 +93,9 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "mushkil", "madad karo", "bachao", "zindagi", "mar jaunga", "darr lag",
             "doctor ne kaha", "please bhai", "ro raha", "ro rahi",
             "डर", "डर लग", "बचाओ", "मदद", "अस्पताल", "एक्सीडेंट", "खतरा",
+            "ভয়", "বাঁচাও", "সাহায্য", "হাসপাতাল", "দুর্ঘটনা",
+            "பயம்", "காப்பாற்று", "உதவி", "மருத்துவமனை", "விபத்து",
+            "ਡਰ", "ਬਚਾਓ", "ਮਦਦ", "ਹਸਪਤਾਲ", "ਐਕਸੀਡੈਂਟ",
         ],
     },
     {
@@ -115,6 +127,9 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "install app", "verification code", "kyc update", "click the link",
             "aadhaar number", "pan card", "code bhej", "pin bata", "link click",
             "ओटीपी", "पिन", "पासवर्ड", "कोड बता", "बता देना",
+            "ওটিপি", "পিন", "পাসওয়ার্ড", "কোড বলো",
+            "ஓடிபி", "பின்", "கடவுச்சொல்", "குறியீடு சொல்",
+            "ਓਟੀਪੀ", "ਪਿੰਨ", "ਪਾਸਵਰਡ", "ਕੋਡ ਦੱਸ",
         ],
     },
     {
@@ -131,6 +146,9 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "mera phone kharab", "dusra number", "naya number", "papa main hoon",
             "mummy main hoon", "main tera bhai", "dost ka phone", "meri awaz",
             "bhaiya", "भैया", "पापा", "मम्मी",
+            "দাদা", "ভাই", "দিদি", "বোন",
+            "அண்ணா", "அக்கா", "தம்பி", "தங்கை",
+            "ਵੀਰੇ", "ਭਾਈ", "ਭੈਣ", "ਪੁੱਤ",
         ],
     },
     {
@@ -153,7 +171,7 @@ PATTERN_RULES: list[dict[str, Any]] = [
 AMOUNT_REGEX = re.compile(
     r"(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?(?:\s?(?:k|lakh|lac|crore|cr|thousand))?"
     r"|\b[\d,]+(?:\.\d+)?\s?(?:lakh|lac|crore|thousand|rupees?|ruppes?|rupiya|rs\.?|inr)\b"
-    r"|\b[\d,]+(?:\.\d+)?\s?(?:रुपये|रुपए|हज़ार|हजार|लाख|करोड़)"
+    r"|\b[\d,]+(?:\.\d+)?\s?(?:रुपये|रुपए|हज़ार|हजार|लाख|करोड़|টাকা|রুপি|রুপী|হাজার|লাখ|ரூபாய்|ஆயிரம்|லட்சம்|ਰੁਪਏ|ਹਜ਼ਾਰ|ਲੱਖ)"
     r"|\b(?:send|pay|transfer)\s+(?:₹|rs\.?|inr)?\s?[\d,]{3,}\b",
     re.IGNORECASE,
 )

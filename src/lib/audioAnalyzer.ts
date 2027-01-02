@@ -215,7 +215,7 @@ export function classifyFromTranscript(
 export async function analyzeUploadedRecording(
   file: File,
   transcript = '',
-  language: 'auto' | 'hi' | 'en' = 'auto',
+  language: 'auto' | 'en' | 'hi' | 'bn' | 'ta' | 'pa' = 'auto',
   enrolledVoiceprints: EnrolledVoiceprint[] = []
 ): Promise<{ record: VoiceAnalysisRecord; mode: 'stt' | 'transcript' | 'needs-stt' }> {
   const ext = file.name.split('.').pop()?.toUpperCase() || 'AUDIO';

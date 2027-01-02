@@ -726,10 +726,17 @@ async def transcribe_and_analyze_audio(
     if not extracted and gemini_key:
         try:
             b64_audio = base64.b64encode(raw).decode("ascii")
+            lang_names = {
+                "en": "English",
+                "hi": "Hindi (Devanagari script)",
+                "bn": "Bengali (বাংলা script)",
+                "ta": "Tamil (தமிழ் script)",
+                "pa": "Punjabi (Gurmukhi ਪੰਜਾਬੀ script)",
+            }
             lang_hint = (
-                "Transcribe accurately in the spoken language (Hindi, Hinglish, or English)."
+                "Transcribe accurately in the spoken Indian language (English, Hindi, Bengali, Tamil, Punjabi, or Hinglish) preserving its native script."
                 if language == "auto"
-                else f"Transcribe accurately in {language}."
+                else f"Transcribe accurately in {lang_names.get(language, language)} preserving its native script."
             )
             payload = {
                 "contents": [

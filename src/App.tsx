@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
+import { LanguageProvider } from '@/hooks/useLanguage';
 import { ThemeProvider } from '@/hooks/useTheme';
 import { ToastProvider } from '@/hooks/useToast';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -186,13 +187,15 @@ export function App() {
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
         <ThemeProvider>
-          <AuthProvider>
-            <ToastProvider>
-              <BrowserRouter>
-                <AnimatedRoutes />
-              </BrowserRouter>
-            </ToastProvider>
-          </AuthProvider>
+          <LanguageProvider>
+            <AuthProvider>
+              <ToastProvider>
+                <BrowserRouter>
+                  <AnimatedRoutes />
+                </BrowserRouter>
+              </ToastProvider>
+            </AuthProvider>
+          </LanguageProvider>
         </ThemeProvider>
       </MotionConfig>
     </ErrorBoundary>

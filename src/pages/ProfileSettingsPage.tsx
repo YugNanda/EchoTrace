@@ -12,6 +12,7 @@ import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
 import { ROUTES } from '@/constants';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useToast } from '@/hooks/useToast';
 import type { SessionDevice } from '@/types';
 import { cn } from '@/lib/utils';
@@ -19,6 +20,7 @@ import { cn } from '@/lib/utils';
 export function ProfileSettingsPage() {
   const navigate = useNavigate();
   const { user, updateProfile, signOut } = useAuth();
+  const { t } = useLanguage();
   const { pushToast } = useToast();
 
   const [fullName, setFullName] = useState(user?.fullName ?? '');
@@ -98,7 +100,7 @@ export function ProfileSettingsPage() {
   };
 
   return (
-    <AppLayout title="Security Settings" breadcrumb="Account">
+    <AppLayout title={t.moduleTitles.profileTitle} breadcrumb={t.moduleTitles.profileBreadcrumb}>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-5">
           <UserProfileCard

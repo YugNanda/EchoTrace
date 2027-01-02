@@ -9,6 +9,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useToast } from '@/hooks/useToast';
 import {
   loadUserContacts,
@@ -20,6 +21,7 @@ import type { TrustedContact, VerificationHistoryEntry } from '@/types/phase2';
 
 export function IdentityVerificationPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const { pushToast } = useToast();
   const emailKey = user?.email ?? 'anonymous';
   const [contacts, setContacts] = useState<TrustedContact[]>(() => loadUserContacts(emailKey));
@@ -126,7 +128,7 @@ export function IdentityVerificationPage() {
   };
 
   return (
-    <AppLayout title="Identity Verification" breadcrumb="Trusted Directory">
+    <AppLayout title={t.moduleTitles.identityTitle} breadcrumb={t.moduleTitles.identityBreadcrumb}>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full max-w-xs">

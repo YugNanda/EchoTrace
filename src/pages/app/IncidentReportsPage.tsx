@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useToast } from '@/hooks/useToast';
 import { riskApi } from '@/lib/riskApi';
 import type { ApiEvidenceItem, ApiIncidentRecord } from '@/types/riskIntel';
@@ -31,6 +32,7 @@ function formatINR(value: number): string {
 }
 
 export function IncidentReportsPage() {
+  const { t } = useLanguage();
   const { pushToast } = useToast();
   const [incidents, setIncidents] = useState<ApiIncidentRecord[]>([]);
   const [evidenceList, setEvidenceList] = useState<ApiEvidenceItem[]>([]);
@@ -224,7 +226,7 @@ export function IncidentReportsPage() {
           : 'neutral';
 
   return (
-    <AppLayout title="Incident Reports" breadcrumb="Dossier Generation & Tracking">
+    <AppLayout title={t.moduleTitles.incidentsTitle} breadcrumb={t.moduleTitles.incidentsBreadcrumb}>
       <div className="space-y-5">
         <BackendStatusBanner
           online={online}

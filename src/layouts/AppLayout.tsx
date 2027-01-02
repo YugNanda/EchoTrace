@@ -25,11 +25,13 @@ import { AudioWaveform, Bell, ChevronRight } from 'lucide-react';
 import { EchoTraceLogo } from '@/components/brand/EchoTraceLogo';
 import { ProfileDropdown } from '@/components/profile/ProfileDropdown';
 import { Badge } from '@/components/ui/Badge';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { APP_NAV_ITEMS, BRAND, ROUTES } from '@/constants';
 import { loadUserAnalyses } from '@/lib/userStore';
 import { loadVoiceprints } from '@/lib/voiceprint';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useToast } from '@/hooks/useToast';
 import { cn } from '@/lib/utils';
 
@@ -56,7 +58,21 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut, backendStatus } = useAuth();
+  const { t } = useLanguage();
   const { pushToast } = useToast();
+
+  const NAV_LABEL_MAP: Record<string, string> = {
+    overview: t.nav.overview,
+    'voiceprint-vault': t.nav.voiceprintVault,
+    'voice-analysis': t.nav.voiceAnalysis,
+    'live-protection': t.nav.liveProtection,
+    'identity-verification': t.nav.identityVerification,
+    'risk-assessment': t.nav.riskAssessment,
+    'incident-reports': t.nav.incidentReports,
+    'cyber-cell': t.nav.cyberCell,
+    'emergency-support': t.nav.emergencySupport,
+    'security-settings': t.nav.securitySettings,
+  };
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -98,11 +114,14 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const pages = APP_NAV_ITEMS.filter(
-      (item) => !q || item.label.toLowerCase().includes(q)
+      (item) => {
+        const localized = NAV_LABEL_MAP[item.id] ?? item.label;
+        return !q || localized.toLowerCase().includes(q) || item.label.toLowerCase().includes(q);
+      }
     ).map((item) => ({
       type: 'Module' as const,
-      label: item.label,
-      meta: 'staged' in item ? 'Phase 3' : 'EchoTrace Workspace',
+      label: NAV_LABEL_MAP[item.id] ?? item.label,
+      meta: t.nav.workspace,
       path: item.path,
     }));
 
@@ -156,11 +175,12 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
     <nav aria-label="Workspace navigation" className="flex-1 space-y-1 px-2.5 py-3">
       {APP_NAV_ITEMS.map((item) => {
         const Icon = NAV_ICON_MAP[item.icon];
+        const localizedLabel = NAV_LABEL_MAP[item.id] ?? item.label;
         return (
           <NavLink
             key={item.id}
             to={item.path}
-            title={isCollapsed ? item.label : undefined}
+            title={isCollapsed ? localizedLabel : undefined}
             className={({ isActive }) =>
               cn(
                 'group flex items-center gap-2.5 rounded-md border px-2.5 py-2 text-[13px] font-medium transition-colors',
@@ -181,7 +201,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
                   aria-hidden="true"
                 />
                 {!isCollapsed && (
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{localizedLabel}</span>
                 )}
               </>
             )}
@@ -202,7 +222,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
             <p className="truncate text-[12px] font-medium text-et-text">{user.fullName}</p>
             <p className="flex items-center gap-1 font-mono text-[10px] text-et-success">
               <span className="h-1.5 w-1.5 rounded-full bg-et-success" aria-hidden="true" />
-              <span>Verified Demo</span>
+              <span>{t.common.verifiedDemo}</span>
             </p>
           </div>
         </div>
@@ -211,26 +231,26 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
         <button
           type="button"
           onClick={() => setHelpOpen(true)}
-          title="Help & Support"
+          title={t.common.help}
           className={cn(
             'flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-et-border bg-et-bg px-2 text-[11.5px] text-et-text-secondary transition-colors hover:border-et-border-strong hover:text-et-text',
             isCollapsed ? 'w-9' : 'flex-1'
           )}
         >
           <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {!isCollapsed && <span>Help</span>}
+          {!isCollapsed && <span>{t.common.help}</span>}
         </button>
         <button
           type="button"
           onClick={handleSignOut}
-          title="Sign Out"
+          title={t.common.signOut}
           className={cn(
             'flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-et-border bg-et-bg px-2 text-[11.5px] text-et-critical transition-colors hover:border-et-critical/40 hover:bg-et-critical/10',
             isCollapsed ? 'w-9' : 'flex-1'
           )}
         >
           <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {!isCollapsed && <span>Logout</span>}
+          {!isCollapsed && <span>{t.common.logout}</span>}
         </button>
       </div>
     </div>
@@ -336,7 +356,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
               <div className="hidden items-center gap-1.5 text-[11px] text-et-text-muted sm:flex">
                 <span>EchoTrace</span>
                 <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">{breadcrumb ?? 'Workspace'}</span>
+                <span className="truncate">{breadcrumb ?? t.nav.workspace}</span>
               </div>
               <h1 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-et-text sm:text-[14.5px]">
                 {title}
@@ -352,7 +372,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
               className="hidden h-9 cursor-pointer items-center gap-2 rounded-md border border-et-border bg-et-bg px-3 text-[12px] text-et-text-muted transition-colors hover:border-et-border-strong hover:text-et-text md:inline-flex"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Search...</span>
+              <span>{t.common.search}</span>
               <kbd className="rounded border border-et-border bg-et-surface px-1.5 py-0.5 font-mono text-[9.5px]">
                 ⌘K
               </kbd>
@@ -372,8 +392,11 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
               dot
               className="hidden xl:inline-flex"
             >
-              {backendStatus === 'connected' ? 'Live API' : 'Demo Mode'}
+              {backendStatus === 'connected' ? t.common.liveApi : t.common.demoMode}
             </Badge>
+
+            {/* Borderless Language Switcher (same clean style as Theme toggle) */}
+            <LanguageSwitcher compact />
 
             {/* Theme toggle */}
             <ThemeToggle compact />
@@ -405,14 +428,14 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
                   >
                     <div className="flex items-center justify-between border-b border-et-border bg-et-secondary px-3.5 py-2.5">
                       <span className="text-[12.5px] font-semibold text-et-text">
-                        Security Alerts
+                        {t.nav.securityAlerts}
                       </span>
-                      <span className="font-mono text-[10px] text-et-text-muted">Live Feed</span>
+                      <span className="font-mono text-[10px] text-et-text-muted">{t.nav.liveFeed}</span>
                     </div>
                     <div className="divide-y divide-et-border">
                       {loadUserAnalyses(user.email).filter((r) => r.syntheticProbability >= 55).length === 0 ? (
                         <div className="px-4 py-6 text-center text-[12px] text-et-text-muted">
-                          No high-risk alerts yet. Analyze a call recording to see live alerts here.
+                          {t.nav.noAlerts}
                         </div>
                       ) : (
                         loadUserAnalyses(user.email)
@@ -485,13 +508,13 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Jump to module or voice analysis ID..."
+                  placeholder={t.common.searchPlaceholder}
                   className="w-full bg-transparent text-[13.5px] text-et-text placeholder:text-et-text-muted focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setSearchOpen(false)}
-                  aria-label="Close search"
+                  aria-label={t.common.close}
                   className="cursor-pointer rounded p-1 text-et-text-muted hover:text-et-text"
                 >
                   <X className="h-4 w-4" />
@@ -500,7 +523,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
               <div className="max-h-72 divide-y divide-et-border overflow-y-auto">
                 {searchResults.length === 0 ? (
                   <p className="px-4 py-6 text-center text-[13px] text-et-text-muted">
-                    No matching modules or analyses.
+                    {t.common.noMatches}
                   </p>
                 ) : (
                   searchResults.map((res, idx) => (
@@ -558,7 +581,7 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-et-cyan" />
                   <h2 className="text-[15px] font-semibold text-et-text">
-                    EchoTrace Support & Emergency
+                    {t.nav.supportTitle}
                   </h2>
                 </div>
                 <button
@@ -570,19 +593,17 @@ export function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
                 </button>
               </div>
               <p className="mt-3 text-[13px] leading-relaxed text-et-text-secondary">
-                Use the small <span className="font-mono text-et-cyan">(i)</span> buttons across
-                cards to inspect how each EchoTrace signal works. This is a frontend demo using
-                synthetic data.
+                {t.nav.supportBody}
               </p>
               <div className="mt-4 rounded-md border border-et-border bg-et-bg p-3">
                 <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
-                  Indian Cyber Crime Helpline
+                  {t.nav.helplineLabel}
                 </p>
                 <p className="mt-1 font-mono text-[20px] font-semibold text-et-cyan tabular">
                   {BRAND.helpline}
                 </p>
                 <p className="mt-1 text-[11.5px] text-et-text-secondary">
-                  Call immediately for suspected financial fraud.
+                  {t.nav.helplineHint}
                 </p>
               </div>
             </motion.div>

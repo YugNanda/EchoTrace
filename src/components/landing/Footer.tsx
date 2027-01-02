@@ -1,28 +1,36 @@
 import { Link } from 'react-router-dom';
 import { PhoneCall } from 'lucide-react';
 import { EchoTraceLogo } from '@/components/brand/EchoTraceLogo';
-import { BRAND, LANDING_NAV_ITEMS, ROUTES } from '@/constants';
+import { useLanguage } from '@/hooks/useLanguage';
+import { BRAND, ROUTES } from '@/constants';
 
 export function Footer() {
+  const { t } = useLanguage();
+  const navItems = [
+    { label: t.nav.platform, href: '#platform' },
+    { label: t.nav.protection, href: '#protection' },
+    { label: t.nav.howItWorks, href: '#how-it-works' },
+    { label: t.nav.security, href: '#security' },
+  ];
+
   return (
     <footer className="border-t border-[#253244] bg-[#0D1119]">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="flex flex-col justify-between gap-8 md:flex-row md:items-start">
           <div className="max-w-sm">
-            <EchoTraceLogo size="sm" subtitle="Voice Fraud Intelligence" />
+            <EchoTraceLogo size="sm" subtitle={t.landing.heroBadge} />
             <p className="mt-4 text-[13px] leading-relaxed text-[#64748B]">
-              Enterprise-grade interface for synthetic voice inspection, social-engineering risk
-              assessment, and structured fraud response.
+              {t.landing.footerDesc}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
             <div>
               <p className="font-mono text-[10.5px] font-medium tracking-[0.08em] text-[#64748B] uppercase">
-                Platform
+                {t.landing.footerPlatform}
               </p>
               <ul className="mt-3 space-y-2">
-                {LANDING_NAV_ITEMS.map((item) => (
+                {navItems.map((item) => (
                   <li key={item.href}>
                     <a
                       href={item.href}
@@ -37,7 +45,7 @@ export function Footer() {
 
             <div>
               <p className="font-mono text-[10.5px] font-medium tracking-[0.08em] text-[#64748B] uppercase">
-                Access
+                {t.landing.footerAccess}
               </p>
               <ul className="mt-3 space-y-2">
                 <li>
@@ -45,7 +53,7 @@ export function Footer() {
                     to={ROUTES.login}
                     className="text-[13px] text-[#94A3B8] transition-colors hover:text-[#F8FAFC]"
                   >
-                    Sign In
+                    {t.common.signIn}
                   </Link>
                 </li>
                 <li>
@@ -53,7 +61,7 @@ export function Footer() {
                     to={ROUTES.signup}
                     className="text-[13px] text-[#94A3B8] transition-colors hover:text-[#F8FAFC]"
                   >
-                    Create Account
+                    {t.common.createAccount}
                   </Link>
                 </li>
                 <li>
@@ -61,7 +69,7 @@ export function Footer() {
                     to={ROUTES.profile}
                     className="text-[13px] text-[#94A3B8] transition-colors hover:text-[#F8FAFC]"
                   >
-                    Account Profile
+                    {t.nav.securitySettings}
                   </Link>
                 </li>
               </ul>
@@ -69,7 +77,7 @@ export function Footer() {
 
             <div className="col-span-2 sm:col-span-1">
               <p className="font-mono text-[10.5px] font-medium tracking-[0.08em] text-[#64748B] uppercase">
-                Emergency (India)
+                {t.landing.footerEmergency}
               </p>
               <div className="mt-3 rounded-md border border-[#253244] bg-[#121923] p-3">
                 <div className="flex items-center gap-2 text-[#F8FAFC]">
@@ -79,7 +87,7 @@ export function Footer() {
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] leading-snug text-[#64748B]">
-                  National Cyber Crime Helpline. Report financial fraud immediately.
+                  {t.landing.footerHelplineDesc}
                 </p>
               </div>
             </div>
@@ -87,10 +95,8 @@ export function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col justify-between gap-3 border-t border-[#253244] pt-6 text-[12px] text-[#64748B] sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} {BRAND.name}. Frontend demonstration environment.</p>
-          <p className="font-mono text-[11px]">
-            Simulated data only · Not affiliated with any government portal
-          </p>
+          <p>© {new Date().getFullYear()} {t.landing.footerCopy}</p>
+          <p className="font-mono text-[11px]">{t.landing.footerNote}</p>
         </div>
       </div>
     </footer>

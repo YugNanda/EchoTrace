@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/Input';
 import { PulseWaveform } from '@/components/ui/PulseWaveform';
 import { ROUTES } from '@/constants';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useToast } from '@/hooks/useToast';
 import {
   MAX_VOICEPRINTS,
@@ -48,6 +49,7 @@ const BAND_LABELS = ['120', '220', '340', '480', '650', '860', '1.1k', '1.4k', '
 
 export function VoiceprintVaultPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const { pushToast } = useToast();
   const userEmail = user?.email ?? 'anonymous';
 
@@ -213,25 +215,24 @@ export function VoiceprintVaultPage() {
   };
 
   return (
-    <AppLayout title="Voiceprint Vault" breadcrumb="Trusted Voice Frequency Profiles">
+    <AppLayout title={t.voiceprint.title} breadcrumb={t.voiceprint.breadcrumb}>
       <div className="space-y-5">
         {/* Purpose & honesty banner */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-et-border bg-et-surface px-4 py-3 text-[12px] text-et-text-secondary">
           <span className="flex items-start gap-2.5">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-et-cyan" aria-hidden="true" />
             <span>
-              Enroll up to <strong className="text-et-text">5 trusted voices</strong> (parents,
-              siblings, spouse, boss). When you analyze any suspicious call in{' '}
+              {t.voiceprint.bannerPrefix}{' '}
+              <strong className="text-et-text">{t.voiceprint.bannerBold}</strong>{' '}
+              {t.voiceprint.bannerMid}{' '}
               <Link to={ROUTES.voiceAnalysis} className="font-medium text-et-cyan hover:underline">
-                Voice Analysis
+                {t.nav.voiceAnalysis}
               </Link>
-              , EchoTrace compares its real pitch (<strong className="text-et-text">F0 Hz</strong>)
-              and 12-band frequency spectrum against these enrolled signatures for an extra
-              real-time verification edge.
+              {t.voiceprint.bannerSuffix}
             </span>
           </span>
           <Badge tone={slotsLeft === 0 ? 'warning' : 'cyan'} className="tabular">
-            {voiceprints.length} / {MAX_VOICEPRINTS} Enrolled
+            {voiceprints.length} / {MAX_VOICEPRINTS} {t.common.enrolled}
           </Badge>
         </div>
 
@@ -242,7 +243,7 @@ export function VoiceprintVaultPage() {
               <div className="flex items-center gap-1.5">
                 <UserPlus className="h-4 w-4 text-et-cyan" aria-hidden="true" />
                 <h2 className="text-[13.5px] font-semibold text-et-text">
-                  Enroll Trusted Voice Sample
+                  {t.voiceprint.enrollTitle}
                 </h2>
                 <InfoTip
                   title="Privacy-First Signatures"
@@ -256,10 +257,10 @@ export function VoiceprintVaultPage() {
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-[11px]">
                   <span className="font-mono tracking-[0.04em] text-et-text-muted uppercase">
-                    Vault Capacity
+                    {t.voiceprint.vaultCapacity}
                   </span>
                   <span className="font-mono text-et-text tabular">
-                    {slotsLeft} slot{slotsLeft === 1 ? '' : 's'} remaining
+                    {slotsLeft} {t.voiceprint.slotsRemaining}
                   </span>
                 </div>
                 <div className="grid grid-cols-5 gap-1.5">
@@ -275,16 +276,16 @@ export function VoiceprintVaultPage() {
               </div>
 
               <Input
-                label="Person's Name"
+                label={t.voiceprint.personName}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Mom, Dad, Rohan"
+                placeholder={t.voiceprint.personPlaceholder}
                 disabled={slotsLeft <= 0 || recording}
               />
 
               <div>
                 <label className="mb-1.5 block text-[12px] font-medium text-et-text-secondary">
-                  Relationship
+                  {t.voiceprint.relationship}
                 </label>
                 <select
                   value={relationship}
@@ -296,13 +297,13 @@ export function VoiceprintVaultPage() {
                 >
                   {RELATIONSHIPS.map((rel) => (
                     <option key={rel} value={rel}>
-                      {rel}
+                      {t.relationships[rel]}
                     </option>
                   ))}
                 </select>
                 {getCuesForRelationship(relationship).length > 0 && (
                   <p className="mt-1.5 text-[11px] leading-relaxed text-et-text-muted">
-                    Auto-matches calls containing:{' '}
+                    {t.voiceprint.autoMatchHint}{' '}
                     <span className="font-mono text-[10.5px] text-et-cyan">
                       {getCuesForRelationship(relationship).join(', ')}
                     </span>
@@ -313,8 +314,8 @@ export function VoiceprintVaultPage() {
               {recording && (
                 <div className="rounded-md border border-et-critical/40 bg-et-bg p-3">
                   <div className="mb-1.5 flex items-center justify-between font-mono text-[10.5px]">
-                    <span className="text-et-critical">Recording Live Sample...</span>
-                    <span className="text-et-text tabular">{recSeconds}s (aim for 5–12s)</span>
+                    <span className="text-et-critical">{t.voiceprint.recordingLive}</span>
+                    <span className="text-et-text tabular">{recSeconds}s</span>
                   </div>
                   <PulseWaveform variant="alert" height={54} active speed={1.4} />
                 </div>
@@ -331,7 +332,7 @@ export function VoiceprintVaultPage() {
                     recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />
                   }
                 >
-                  {recording ? 'Stop & Save' : 'Record Live'}
+                  {recording ? t.voiceprint.stopAndSave : t.voiceprint.recordLive}
                 </Button>
 
                 <Button
@@ -343,7 +344,7 @@ export function VoiceprintVaultPage() {
                   onClick={() => fileInputRef.current?.click()}
                   leftIcon={<Upload className="h-4 w-4" />}
                 >
-                  Upload Audio
+                  {t.voiceprint.uploadAudio}
                 </Button>
                 <input
                   ref={fileInputRef}
@@ -355,9 +356,7 @@ export function VoiceprintVaultPage() {
               </div>
 
               <p className="text-[11px] leading-relaxed text-et-text-muted">
-                Tip: Record or upload 5–15 seconds of clear natural speech (minimal background
-                music). Frequency matching is an auxiliary indicator — phone codecs, illness, or
-                noise can shift pitch.
+                {t.voiceprint.tip}
               </p>
             </CardBody>
           </Card>
@@ -368,12 +367,12 @@ export function VoiceprintVaultPage() {
               <div className="flex items-center gap-1.5">
                 <AudioWaveform className="h-4 w-4 text-et-cyan" aria-hidden="true" />
                 <h2 className="text-[13.5px] font-semibold text-et-text">
-                  Enrolled Frequency Profiles
+                  {t.voiceprint.enrolledProfilesTitle}
                 </h2>
               </div>
               <Link to={ROUTES.voiceAnalysis}>
                 <Button variant="outline" size="sm">
-                  Test Against Call
+                  {t.voiceprint.testAgainstCall}
                 </Button>
               </Link>
             </CardHeader>
@@ -382,8 +381,8 @@ export function VoiceprintVaultPage() {
               {voiceprints.length === 0 ? (
                 <EmptyState
                   icon={<MicOff className="h-4 w-4" aria-hidden="true" />}
-                  title="No trusted voices enrolled yet"
-                  description="Add up to 5 real audio samples of your parents, spouse, or most-called contacts to enable real-time frequency mismatch detection during Voice Analysis."
+                  title={t.voiceprint.emptyTitle}
+                  description={t.voiceprint.emptyDesc}
                 />
               ) : (
                 <div className="space-y-3.5">
@@ -400,10 +399,10 @@ export function VoiceprintVaultPage() {
                               <h3 className="text-[14.5px] font-semibold text-et-text">
                                 {vp.name}
                               </h3>
-                              <Badge tone="cyan">{vp.relationship}</Badge>
+                              <Badge tone="cyan">{t.relationships[vp.relationship]}</Badge>
                             </div>
                             <p className="mt-0.5 font-mono text-[10.5px] text-et-text-muted tabular">
-                              {vp.id} · {vp.signature.durationSec}s · Enrolled {vp.enrolledAt}
+                              {vp.id} · {vp.signature.durationSec}s · {vp.enrolledAt}
                             </p>
                           </div>
 
@@ -414,7 +413,7 @@ export function VoiceprintVaultPage() {
                             leftIcon={<Trash2 className="h-3.5 w-3.5 text-et-critical" />}
                             className="text-et-critical hover:bg-et-critical/10"
                           >
-                            Remove
+                            {t.common.remove}
                           </Button>
                         </div>
 
@@ -422,7 +421,7 @@ export function VoiceprintVaultPage() {
                         {getCuesForRelationship(vp.relationship).length > 0 && (
                           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                             <span className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
-                              Auto-match cues:
+                              {t.voiceprint.autoMatchCues}
                             </span>
                             {getCuesForRelationship(vp.relationship).map((cue) => (
                               <span
@@ -439,7 +438,7 @@ export function VoiceprintVaultPage() {
                         <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
                           <div className="rounded border border-et-border bg-et-bg px-2.5 py-2">
                             <p className="font-mono text-[9.5px] text-et-text-muted uppercase">
-                              Pitch F0
+                              {t.voiceprint.pitchF0}
                             </p>
                             <p className="mt-0.5 font-mono text-[13.5px] font-semibold text-et-cyan tabular">
                               {vp.signature.fundamentalFreqHz} Hz
@@ -447,7 +446,7 @@ export function VoiceprintVaultPage() {
                           </div>
                           <div className="rounded border border-et-border bg-et-bg px-2.5 py-2">
                             <p className="font-mono text-[9.5px] text-et-text-muted uppercase">
-                              Range
+                              {t.voiceprint.range}
                             </p>
                             <p className="mt-0.5 font-mono text-[12.5px] font-semibold text-et-text tabular">
                               {Math.round(vp.signature.pitchMinHz)}–{Math.round(vp.signature.pitchMaxHz)} Hz
@@ -455,7 +454,7 @@ export function VoiceprintVaultPage() {
                           </div>
                           <div className="rounded border border-et-border bg-et-bg px-2.5 py-2">
                             <p className="font-mono text-[9.5px] text-et-text-muted uppercase">
-                              Centroid
+                              {t.voiceprint.centroid}
                             </p>
                             <p className="mt-0.5 font-mono text-[13.5px] font-semibold text-et-text tabular">
                               {vp.signature.spectralCentroidHz} Hz
@@ -468,7 +467,7 @@ export function VoiceprintVaultPage() {
                           <div className="mb-1.5 flex items-center justify-between font-mono text-[9.5px] text-et-text-muted uppercase">
                             <span className="inline-flex items-center gap-1">
                               <Activity className="h-3 w-3 text-et-cyan" />
-                              12-Band Voice Frequency Profile
+                              {t.voiceprint.bandProfile}
                             </span>
                             <span>120 Hz – 4.2 kHz</span>
                           </div>
@@ -503,13 +502,13 @@ export function VoiceprintVaultPage() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Remove enrolled voiceprint?"
+        title={t.voiceprint.deleteTitle}
         description={
           deleteTarget
-            ? `This deletes ${deleteTarget.name}'s (${deleteTarget.relationship}) frequency signature and frees 1 slot in your Voiceprint Vault.`
+            ? `${deleteTarget.name} (${t.relationships[deleteTarget.relationship]})`
             : ''
         }
-        confirmLabel="Remove Voiceprint"
+        confirmLabel={t.voiceprint.deleteConfirm}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
       />

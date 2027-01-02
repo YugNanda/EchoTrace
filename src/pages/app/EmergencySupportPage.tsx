@@ -13,9 +13,11 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { REPORTING_CHECKLIST } from '@/data/mockPhase3';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useToast } from '@/hooks/useToast';
 
 export function EmergencySupportPage() {
+  const { t } = useLanguage();
   const { pushToast } = useToast();
   const [checkedIds, setCheckedIds] = useState<string[]>(['chk-audio']);
 
@@ -45,7 +47,7 @@ export function EmergencySupportPage() {
   const progress = Math.round((checkedIds.length / REPORTING_CHECKLIST.length) * 100);
 
   return (
-    <AppLayout title="Emergency Support" breadcrumb="Official Reporting (India)">
+    <AppLayout title={t.moduleTitles.emergencyTitle} breadcrumb={t.moduleTitles.emergencyBreadcrumb}>
       <div className="space-y-5">
         {/* Prominent 1930 Helpline & Official Portal */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

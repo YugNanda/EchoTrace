@@ -23,7 +23,9 @@ import { InfoTip } from '@/components/ui/InfoTip';
 import { PulseWaveform } from '@/components/ui/PulseWaveform';
 import { ROUTES } from '@/constants';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useToast } from '@/hooks/useToast';
+import { SUPPORTED_LANGUAGES, type LanguageCode } from '@/i18n/types';
 import {
   analyzeUploadedRecording,
   classifyFromTranscript,
@@ -64,6 +66,7 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionInstance) | nul
 export function VoiceAnalysisPage() {
   const location = useLocation();
   const { user } = useAuth();
+  const { lang, meta, t } = useLanguage();
   const { pushToast } = useToast();
   const userEmail = user?.email ?? 'anonymous';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -80,8 +83,15 @@ export function VoiceAnalysisPage() {
   const [samples, setSamples] = useState<VoiceAnalysisRecord[]>(initialList);
   const [voiceprints, setVoiceprints] = useState(() => loadVoiceprints(userEmail));
   const [uploadTranscript, setUploadTranscript] = useState('');
-  const [sttLang, setSttLang] = useState<'hi-IN' | 'en-IN'>('hi-IN');
+  const [sttCode, setSttCode] = useState<LanguageCode>(lang);
   const [dragging, setDragging] = useState(false);
+
+  // Sync speech transcript language whenever the user changes the global webpage language
+  useEffect(() => {
+    setSttCode(lang);
+  }, [lang]);
+
+  const activeSttMeta = SUPPORTED_LANGUAGES.find((l) => l.code === sttCode) ?? meta;
 
   useEffect(() => {
     setVoiceprints(loadVoiceprints(userEmail));
@@ -201,13 +211,12 @@ export function VoiceAnalysisPage() {
     setAnalysisStep(1);
 
     try {
-      const langParam = sttLang === 'hi-IN' ? 'hi' : 'en';
       const enrolled = loadVoiceprints(userEmail);
       setVoiceprints(enrolled);
       const { record, mode } = await analyzeUploadedRecording(
         file,
         uploadTranscript,
-        langParam,
+        sttCode,
         enrolled
       );
       if (record.audioUrl) createdUrlsRef.current.push(record.audioUrl);
@@ -303,7 +312,7 @@ export function VoiceAnalysisPage() {
     }
 
     const recognition = new Ctor();
-    recognition.lang = sttLang;
+    recognition.lang = activeSttMeta.speechLocale;
     recognition.continuous = true;
     recognition.interimResults = true;
 
@@ -345,8 +354,8 @@ export function VoiceAnalysisPage() {
     setIsListening(true);
     pushToast({
       variant: 'info',
-      title: `Live Mic active (${sttLang === 'hi-IN' ? 'Hindi' : 'English India'})`,
-      description: 'Speak or play your uploaded recording to transcribe and classify in real time.',
+      title: `${t.voiceAnalysis.listeningLive} (${activeSttMeta.nativeName})`,
+      description: t.voiceAnalysis.transcriptPlaceholder,
     });
   };
 
@@ -384,7 +393,7 @@ export function VoiceAnalysisPage() {
         : 'nominal';
 
   return (
-    <AppLayout title="Voice Analysis" breadcrumb="Real-Time Audio & Speech">
+    <AppLayout title={t.voiceAnalysis.title} breadcrumb={t.voiceAnalysis.breadcrumb}>
       <div className="space-y-5">
         {/* Hidden real HTML5 audio player bound to uploaded recording */}
         {selected?.audioUrl && (
@@ -400,13 +409,7 @@ export function VoiceAnalysisPage() {
 
         <div className="flex items-start gap-2.5 rounded-md border border-et-border bg-et-surface px-4 py-2.5 text-[12px] text-et-text-secondary">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-et-cyan" aria-hidden="true" />
-          <p>
-            Upload any call recording to <strong className="text-et-text">listen directly</strong>,{' '}
-            <strong className="text-et-text">extract speech text</strong> (via Cloud STT when{' '}
-            <code className="font-mono text-[10.5px] text-et-cyan">GEMINI_API_KEY</code> is set,
-            or live browser microphone capture in <strong className="text-et-text">Hindi / English</strong>),
-            and classify scam patterns in real time.
-          </p>
+          <p>{t.voiceAnalysis.bannerText}</p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -415,10 +418,10 @@ export function VoiceAnalysisPage() {
             <Card>
               <CardHeader className="px-4 py-3">
                 <div className="flex items-center gap-1.5">
-                  <h2 className="text-[13.5px] font-semibold text-et-text">Upload Recording</h2>
+                  <h2 className="text-[13.5px] font-semibold text-et-text">{t.voiceAnalysis.uploadTitle}</h2>
                   <InfoTip
-                    title="Upload Audio"
-                    text="Drop any WAV, MP3, M4A, OGG, or WEBM file to play it back immediately and run acoustic + speech fraud analysis."
+                    title={t.voiceAnalysis.uploadTitle}
+                    text="Drop any WAV, MP3, M4A, OGG, or WEBM file to play it back immediately and run acoustic + multilingual speech fraud analysis."
                     align="left"
                   />
                 </div>
@@ -447,10 +450,10 @@ export function VoiceAnalysisPage() {
                 >
                   <Upload className="h-5 w-5 text-et-cyan" aria-hidden="true" />
                   <p className="mt-2 text-[13px] font-medium text-et-text">
-                    Drag &amp; drop recording, or click to upload
+                    {t.voiceAnalysis.dropText}
                   </p>
                   <p className="mt-1 text-[11px] text-et-text-muted">
-                    Instant playback + speech fraud screening · Max 25 MB
+                    {t.voiceAnalysis.dropSub}
                   </p>
                   <input
                     ref={fileInputRef}
@@ -461,46 +464,37 @@ export function VoiceAnalysisPage() {
                   />
                 </div>
 
-                {/* Language selector */}
-                <div className="flex items-center justify-between gap-2 text-[11.5px]">
-                  <span className="text-et-text-secondary">Speech language:</span>
-                  <div className="inline-flex rounded border border-et-border bg-et-bg p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setSttLang('hi-IN')}
-                      className={cn(
-                        'cursor-pointer rounded-sm px-2.5 py-1 font-mono text-[10.5px] transition-colors',
-                        sttLang === 'hi-IN'
-                          ? 'bg-et-elevated text-et-cyan'
-                          : 'text-et-text-muted hover:text-et-text'
-                      )}
-                    >
-                      Hindi (hi-IN)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSttLang('en-IN')}
-                      className={cn(
-                        'cursor-pointer rounded-sm px-2.5 py-1 font-mono text-[10.5px] transition-colors',
-                        sttLang === 'en-IN'
-                          ? 'bg-et-elevated text-et-cyan'
-                          : 'text-et-text-muted hover:text-et-text'
-                      )}
-                    >
-                      English (en-IN)
-                    </button>
+                {/* 5-Language speech transcript selector (synced with global language toggle) */}
+                <div className="space-y-1.5 text-[11.5px]">
+                  <span className="block text-et-text-secondary">{t.voiceAnalysis.speechLanguage}</span>
+                  <div className="flex flex-wrap gap-1 rounded border border-et-border bg-et-bg p-1">
+                    {SUPPORTED_LANGUAGES.map((item) => (
+                      <button
+                        key={item.code}
+                        type="button"
+                        onClick={() => setSttCode(item.code)}
+                        className={cn(
+                          'cursor-pointer rounded-sm px-2 py-1 text-[11px] font-medium transition-colors',
+                          sttCode === item.code
+                            ? 'bg-et-elevated text-et-cyan'
+                            : 'text-et-text-muted hover:text-et-text'
+                        )}
+                      >
+                        {item.nativeName}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
                 <div>
                   <label className="mb-1 block text-[11.5px] font-medium text-et-text-secondary">
-                    Optional transcript before upload
+                    {t.voiceAnalysis.optionalTranscript}
                   </label>
                   <textarea
                     rows={2}
                     value={uploadTranscript}
                     onChange={(e) => setUploadTranscript(e.target.value)}
-                    placeholder="Optional: paste Hindi, Hinglish, or English words heard..."
+                    placeholder={t.voiceAnalysis.optionalPlaceholder}
                     className="w-full rounded-md border border-et-border bg-et-bg px-3 py-2 text-[12px] text-et-text placeholder:text-et-text-muted focus:border-et-cyan focus:outline-none"
                   />
                 </div>
@@ -509,12 +503,12 @@ export function VoiceAnalysisPage() {
 
             <Card>
               <CardHeader className="px-4 py-3">
-                <h2 className="text-[13.5px] font-semibold text-et-text">Recordings Queue</h2>
+                <h2 className="text-[13.5px] font-semibold text-et-text">{t.voiceAnalysis.queueTitle}</h2>
               </CardHeader>
               <div className="divide-y divide-et-border">
                 {samples.length === 0 ? (
                   <p className="px-4 py-6 text-center text-[12px] text-et-text-muted">
-                    No recordings analyzed yet. Upload a call recording above to begin.
+                    {t.voiceAnalysis.queueEmpty}
                   </p>
                 ) : (
                   samples.map((rec) => {
@@ -570,13 +564,13 @@ export function VoiceAnalysisPage() {
               <Card className="p-8">
                 <EmptyState
                   icon={<FileAudio className="h-5 w-5" aria-hidden="true" />}
-                  title="Ready for real-time audio analysis"
-                  description="Upload a real call recording on the left to play it back, extract Hindi / Hinglish / English speech via Gemini Cloud STT, check scam phrases, and compare its frequency against your enrolled Voiceprint Vault."
+                  title={t.voiceAnalysis.emptyTitle}
+                  description={t.voiceAnalysis.emptyDesc}
                   action={
                     voiceprints.length === 0 ? (
                       <Link to={ROUTES.voiceprintVault}>
                         <Button variant="secondary" size="sm">
-                          Enroll Trusted Voices First ({voiceprints.length}/5)
+                          {t.voiceAnalysis.enrollFirst} ({voiceprints.length}/5)
                         </Button>
                       </Link>
                     ) : undefined
@@ -596,9 +590,9 @@ export function VoiceAnalysisPage() {
                 </div>
                 <Badge tone={tone} dot>
                   {isAnalyzing
-                    ? 'Analyzing...'
+                    ? t.voiceAnalysis.analyzing
                     : selected.classification === 'Potentially Synthetic'
-                      ? 'High Fraud Risk'
+                      ? t.voiceAnalysis.highFraudRisk
                       : selected.classification}
                 </Badge>
               </CardHeader>
@@ -630,11 +624,11 @@ export function VoiceAnalysisPage() {
                   >
                     {selected.audioUrl
                       ? isPlaying
-                        ? 'Pause Audio'
-                        : 'Play Recording'
+                        ? t.voiceAnalysis.pauseAudio
+                        : t.voiceAnalysis.playRecording
                       : isPlaying
-                        ? 'Pause Preview'
-                        : 'Play Preview'}
+                        ? t.voiceAnalysis.pausePreview
+                        : t.voiceAnalysis.playPreview}
                   </Button>
 
                   <button
@@ -672,7 +666,7 @@ export function VoiceAnalysisPage() {
                       isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />
                     }
                   >
-                    {isListening ? 'Stop Mic' : 'Capture Live Mic'}
+                    {isListening ? t.voiceAnalysis.stopMic : t.voiceAnalysis.captureLiveMic}
                   </Button>
                 </div>
 
@@ -698,7 +692,7 @@ export function VoiceAnalysisPage() {
                     <div className="flex items-center gap-1.5">
                       <Sparkles className="h-3.5 w-3.5 text-et-cyan" aria-hidden="true" />
                       <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
-                        Extracted Speech Transcript (Real-Time)
+                        {t.voiceAnalysis.transcriptTitle}
                       </p>
                     </div>
                     <Badge
@@ -712,14 +706,14 @@ export function VoiceAnalysisPage() {
                       }
                     >
                       {isListening
-                        ? 'Listening Live...'
+                        ? t.voiceAnalysis.listeningLive
                         : selected.transcriptionStatus === 'transcribed'
-                          ? 'Cloud STT'
+                          ? t.voiceAnalysis.cloudStt
                           : selected.transcriptionStatus === 'live_mic'
-                            ? 'Live Mic'
+                            ? t.voiceAnalysis.liveMic
                             : selected.transcriptionStatus === 'manual'
-                              ? 'Text Supplied'
-                              : 'Needs Transcript'}
+                              ? t.voiceAnalysis.textSupplied
+                              : t.voiceAnalysis.needsTranscript}
                     </Badge>
                   </div>
 
@@ -727,7 +721,7 @@ export function VoiceAnalysisPage() {
                     rows={3}
                     value={liveTranscript}
                     onChange={(e) => setLiveTranscript(e.target.value)}
-                    placeholder="Speech text appears here automatically during Live Mic capture or Cloud STT. You can also paste Hindi, Hinglish, or English words here and click Classify Text."
+                    placeholder={t.voiceAnalysis.transcriptPlaceholder}
                     className="w-full rounded-md border border-et-border bg-et-bg px-3 py-2 text-[12.5px] leading-relaxed text-et-text placeholder:text-et-text-muted focus:border-et-cyan focus:outline-none"
                   />
 
@@ -744,7 +738,7 @@ export function VoiceAnalysisPage() {
                       size="sm"
                       onClick={() => handleReclassifyText()}
                     >
-                      Classify Text
+                      {t.voiceAnalysis.classifyText}
                     </Button>
                   </div>
                 </div>
@@ -754,11 +748,11 @@ export function VoiceAnalysisPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
-                        Trusted Voiceprint Frequency Match ({voiceprints.length}/5 enrolled)
+                        {t.voiceAnalysis.voiceprintMatchTitle} ({voiceprints.length}/5)
                       </p>
                       <InfoTip
                         title="Relationship Cue Auto-Matching"
-                        text="Spoken cues like beta/son auto-target enrolled Mother/Father voiceprints, bhaiya/bro target Brother, and behen/sis target Sister to flag unusual pitch or scam wording."
+                        text="Spoken cues like beta/son auto-target enrolled Mother/Father voiceprints, bhaiya/bro target Brother, and behen/sis target Sister across all 5 languages."
                         align="left"
                       />
                     </div>
@@ -766,7 +760,7 @@ export function VoiceAnalysisPage() {
                       to={ROUTES.voiceprintVault}
                       className="text-[11px] font-medium text-et-cyan hover:underline"
                     >
-                      Manage Vault
+                      {t.voiceAnalysis.manageVault}
                     </Link>
                   </div>
 
@@ -837,7 +831,7 @@ export function VoiceAnalysisPage() {
                       {selected.impersonationAssessment.detectedCues.length > 0 && (
                         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-et-border/60 pt-2">
                           <span className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
-                            Detected cues:
+                            {t.voiceAnalysis.detectedCuesLabel}
                           </span>
                           {selected.impersonationAssessment.detectedCues.flatMap((group) =>
                             group.matchedWords.map((word) => (
@@ -854,8 +848,8 @@ export function VoiceAnalysisPage() {
                   {!selected.voiceprintMatches || selected.voiceprintMatches.length === 0 ? (
                     <p className="mt-2 text-[12px] text-et-text-secondary">
                       {voiceprints.length === 0
-                        ? 'Enroll normal audio samples of parents or siblings in Voiceprint Vault to unlock automatic cue-targeted pitch & frequency matching.'
-                        : 'Re-upload this audio file to compare its pitch & 12-band spectrum against your enrolled trusted voices.'}
+                        ? t.voiceAnalysis.noVaultMsg
+                        : t.voiceAnalysis.reuploadMsg}
                     </p>
                   ) : (
                     <div className="mt-2.5 space-y-2">
@@ -877,7 +871,7 @@ export function VoiceAnalysisPage() {
                               </p>
                               {m.targetedByCue && (
                                 <Badge tone="cyan">
-                                  Matched by Cue
+                                  {t.voiceAnalysis.matchedByCue}
                                   {m.matchedCueWords && m.matchedCueWords.length > 0
                                     ? `: ${m.matchedCueWords.slice(0, 2).join(', ')}`
                                     : ''}
@@ -898,7 +892,7 @@ export function VoiceAnalysisPage() {
                         </div>
                       ))}
                       <p className="text-[10.5px] text-et-text-muted">
-                        Auxiliary signal only — phone codecs, noise, or illness can shift pitch.
+                        {t.voiceAnalysis.auxNote}
                       </p>
                     </div>
                   )}
@@ -909,7 +903,7 @@ export function VoiceAnalysisPage() {
                   <div className="rounded-md border border-et-border bg-et-secondary p-3">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
-                        Fraud Risk Score
+                        {t.voiceAnalysis.riskScoreLabel}
                       </span>
                       <InfoTip
                         title="Combined Fraud Score"
@@ -932,7 +926,7 @@ export function VoiceAnalysisPage() {
 
                   <div className="rounded-md border border-et-border bg-et-secondary p-3">
                     <span className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
-                      Confidence
+                      {t.voiceAnalysis.confidenceLabel}
                     </span>
                     <p className="mt-1 font-mono text-[20px] font-semibold text-et-text tabular">
                       {selected.confidenceScore.toFixed(1)}%
@@ -941,7 +935,7 @@ export function VoiceAnalysisPage() {
 
                   <div className="col-span-2 rounded-md border border-et-border bg-et-secondary p-3 sm:col-span-1">
                     <span className="font-mono text-[9.5px] tracking-[0.04em] text-et-text-muted uppercase">
-                      Integrity
+                      {t.voiceAnalysis.integrityLabel}
                     </span>
                     <p className="mt-1 text-[16px] font-semibold text-et-text">
                       {selected.integrityStatus}
@@ -952,7 +946,7 @@ export function VoiceAnalysisPage() {
                 {/* Summary */}
                 <div className="rounded-md border border-et-border bg-et-secondary p-3.5">
                   <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
-                    Analysis Summary
+                    {t.voiceAnalysis.summaryTitle}
                   </p>
                   <p className="mt-1.5 text-[13px] leading-relaxed text-et-text-secondary">
                     {selected.summary}
@@ -963,12 +957,12 @@ export function VoiceAnalysisPage() {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="rounded-md border border-et-border bg-et-secondary p-3.5">
                     <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
-                      Detected Anomalies &amp; Red Flags
+                      {t.voiceAnalysis.anomaliesTitle}
                     </p>
                     {selected.anomalies.length === 0 ? (
                       <p className="mt-2 flex items-center gap-1.5 text-[12px] text-et-success">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>No anomalies flagged</span>
+                        <span>{t.voiceAnalysis.noAnomalies}</span>
                       </p>
                     ) : (
                       <ul className="mt-2 space-y-1.5">
@@ -990,7 +984,7 @@ export function VoiceAnalysisPage() {
 
                   <div className="rounded-md border border-et-border bg-et-secondary p-3.5">
                     <p className="font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
-                      Audio &amp; Speech Checks
+                      {t.voiceAnalysis.checksTitle}
                     </p>
                     <ul className="mt-2 space-y-1.5">
                       {selected.integrityChecks.map((check) => (

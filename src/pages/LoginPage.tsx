@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ApiClientError, authApi } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useToast } from '@/hooks/useToast';
 import { evaluatePasswordStrength, generateHexStream, isValidEmail } from '@/lib/utils';
@@ -46,6 +47,7 @@ function generateSixDigitCode(): string {
 export function LoginPage() {
   const navigate = useNavigate();
   const { signInWithApi, backendStatus } = useAuth();
+  const { t } = useLanguage();
   const { pushToast } = useToast();
   const reducedMotion = useReducedMotion();
 
@@ -316,8 +318,8 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      panelTitle="Verify every session before sensitive voice decisions."
-      panelDescription="Sign in to access your EchoTrace Security Overview, voice analysis workspace, live protection monitor, and pre-payment risk assessment."
+      panelTitle={t.auth.loginPanelTitle}
+      panelDescription={t.auth.loginPanelDesc}
     >
       <AnimatePresence mode="wait">
         {view === 'signin' ? (
@@ -330,19 +332,19 @@ export function LoginPage() {
           >
             <div className="mb-6">
               <p className="font-mono text-[10.5px] font-medium tracking-[0.1em] text-et-cyan uppercase">
-                Account Access
+                {t.auth.accountAccess}
               </p>
               <h2 className="mt-1.5 text-[25px] font-semibold tracking-[-0.025em] text-et-text">
-                Sign in to EchoTrace
+                {t.auth.signInHeading}
               </h2>
               <p className="mt-1 text-[13px] text-et-text-secondary">
-                Sign in with your account email and password to access your private workspace.
+                {t.auth.signInSub}
               </p>
             </div>
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <Input
-                label="Email address"
+                label={t.auth.emailLabel}
                 type="email"
                 name="email"
                 autoComplete="email"
@@ -357,11 +359,11 @@ export function LoginPage() {
               />
 
               <Input
-                label="Password"
+                label={t.auth.passwordLabel}
                 type="password"
                 name="password"
                 autoComplete="current-password"
-                placeholder="Enter your password"
+                placeholder="••••••••"
                 allowPasswordToggle
                 value={password}
                 onChange={(e) => {
@@ -380,7 +382,7 @@ export function LoginPage() {
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="h-3.5 w-3.5 rounded border-et-border bg-et-secondary accent-[#22D3EE]"
                   />
-                  <span>Remember me</span>
+                  <span>{t.auth.rememberMe}</span>
                 </label>
 
                 <button
@@ -388,7 +390,7 @@ export function LoginPage() {
                   onClick={openForgotView}
                   className="cursor-pointer text-[12.5px] font-medium text-et-sky transition-colors hover:text-et-cyan"
                 >
-                  Forgot password?
+                  {t.auth.forgotPassword}
                 </button>
               </div>
 
@@ -404,14 +406,14 @@ export function LoginPage() {
                 }
                 rightIcon={!isScrambling ? <ArrowRight className="h-4 w-4" /> : undefined}
               >
-                {isScrambling ? scrambleLabel : 'Sign In'}
+                {isScrambling ? scrambleLabel : t.auth.signInBtn}
               </Button>
             </form>
 
             <div className="relative my-5 flex items-center">
               <div className="w-full border-t border-et-border" />
               <span className="shrink-0 bg-et-bg px-3 font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
-                Or continue with
+                {t.auth.orContinueWith}
               </span>
               <div className="w-full border-t border-et-border" />
             </div>
@@ -439,24 +441,21 @@ export function LoginPage() {
                   d="M12 6.02c1.47 0 2.79.51 3.84 1.5l2.88-2.88C16.95 2.97 14.7 2 12 2a10 10 0 00-8.94 5.49l3.39 2.61C7.23 7.76 9.42 6.02 12 6.02z"
                 />
               </svg>
-              <span>Continue with Google</span>
+              <span>{t.auth.continueGoogle}</span>
               <span className="ml-1 rounded border border-et-border bg-et-secondary px-1.5 py-0.5 font-mono text-[9px] text-et-text-muted uppercase">
-                UI Only
+                {t.auth.uiOnly}
               </span>
             </button>
 
             <div className="mt-4 flex items-start gap-2 rounded-md border border-et-border bg-et-surface/70 px-3 py-2 text-[11px] text-et-text-secondary">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-et-cyan" aria-hidden="true" />
-              <p>
-                Simulated sign-in only. No cryptographic hashing or server authentication is
-                performed.
-              </p>
+              <p>{t.auth.simulatedNote}</p>
             </div>
 
             <p className="mt-5 text-center text-[13px] text-et-text-secondary">
-              Don&apos;t have an EchoTrace account?{' '}
+              {t.auth.noAccount}{' '}
               <Link to={ROUTES.signup} className="font-medium text-et-cyan hover:text-et-sky">
-                Create an account
+                {t.auth.createOne}
               </Link>
             </p>
           </motion.div>
@@ -474,19 +473,18 @@ export function LoginPage() {
               className="mb-4 inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] font-medium text-et-text-secondary transition-colors hover:text-et-text"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Back to sign in</span>
+              <span>{t.auth.backToSignIn}</span>
             </button>
 
             <div className="mb-5">
               <p className="font-mono text-[10.5px] font-medium tracking-[0.1em] text-et-cyan uppercase">
-                Password Recovery
+                {t.auth.resetEyebrow}
               </p>
               <h2 className="mt-1.5 text-[24px] font-semibold tracking-[-0.025em] text-et-text">
-                Reset your password
+                {t.auth.resetHeading}
               </h2>
               <p className="mt-1 text-[13px] text-et-text-secondary">
-                Enter your email to generate a 6-digit recovery code inline, copy it, and set a
-                new password.
+                {t.auth.resetSub}
               </p>
             </div>
 

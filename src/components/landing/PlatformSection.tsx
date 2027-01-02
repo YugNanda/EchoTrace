@@ -6,18 +6,20 @@ import {
   ShieldAlert,
   UserCheck,
 } from 'lucide-react';
-import { PLATFORM_CAPABILITIES } from '@/data/mockPhase1';
+import { useLanguage } from '@/hooks/useLanguage';
 
-const ICON_MAP = {
+const ICONS = [
   AudioWaveform,
   Activity,
   UserCheck,
   ShieldAlert,
   Archive,
   FileSearch,
-} as const;
+] as const;
 
 export function PlatformSection() {
+  const { t } = useLanguage();
+
   return (
     <section
       id="platform"
@@ -26,20 +28,19 @@ export function PlatformSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl">
           <p className="font-mono text-[11px] font-medium tracking-[0.12em] text-[#22D3EE] uppercase">
-            Platform Architecture
+            {t.landing.platformEyebrow}
           </p>
           <h2 className="mt-3 text-[28px] font-semibold tracking-[-0.025em] text-[#F8FAFC] sm:text-[34px]">
-            Engineered as security infrastructure, not a chatbot wrapper.
+            {t.landing.platformTitle}
           </h2>
           <p className="mt-3 text-[15px] leading-relaxed text-[#94A3B8]">
-            Six coordinated modules cover acoustic inspection, behavioral coercion signals,
-            trusted identity verification, payment gating, and post-incident documentation.
+            {t.landing.platformSubtitle}
           </p>
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-et-border bg-et-border md:grid-cols-2 lg:grid-cols-3">
-          {PLATFORM_CAPABILITIES.map((cap) => {
-            const Icon = ICON_MAP[cap.icon];
+          {t.landing.capabilities.map((cap, idx) => {
+            const Icon = ICONS[idx % ICONS.length];
             return (
               <div
                 key={cap.index}

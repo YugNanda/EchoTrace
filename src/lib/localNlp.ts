@@ -27,6 +27,12 @@ const LOCAL_RULES: LocalRule[] = [
       'last chance', 'account will be blocked', 'will be frozen', 'jaldi',
       'turant', 'abhi ke abhi', 'abhi bhej', 'abhi transfer', 'fauran',
       'जल्दी', 'तुरंत', 'अभी भेजो', 'फौरन',
+      // Bengali
+      'তাড়াতাড়ি', 'এখনই', 'জরুরি', 'এখুনি পাঠাও',
+      // Tamil
+      'உடனே', 'அவசரம்', 'சீக்கிரம்', 'இப்போதே அனுப்பு',
+      // Punjabi
+      'ਜਲਦੀ', 'ਤੁਰੰਤ', 'ਹੁਣੇ ਭੇਜੋ', 'ਐਮਰਜੈਂਸੀ',
     ],
   },
   {
@@ -44,6 +50,12 @@ const LOCAL_RULES: LocalRule[] = [
       'settle the matter', 'settle this matter', 'close this case',
       'clear your name', 'drop the case', 'pay fine', 'pay penalty', 'bribe',
       'पैसे भेजो', 'भेज दो', 'भेजो', 'ट्रांसफर', 'यूपीआई', 'रुपये', 'रुपए',
+      // Bengali
+      'টাকা পাঠাও', 'পাঠিয়ে দাও', 'টাকা', 'ট্রান্সফার', 'ইউপিআই', 'রুপি',
+      // Tamil
+      'பணம் அனுப்பு', 'ரூபாய்', 'பணம்', 'அனுப்பு', 'யூபிஐ',
+      // Punjabi
+      'ਪੈਸੇ ਭੇਜੋ', 'ਭੇਜ ਦਿਓ', 'ਰੁਪਏ', 'ਟ੍ਰਾਂਸਫਰ', 'ਯੂਪੀਆਈ',
     ],
   },
   {
@@ -62,6 +74,12 @@ const LOCAL_RULES: LocalRule[] = [
       'court order', 'audit escalation', 'falls on you', 'freeze your account',
       'rbi compliance', 'income tax', 'raid',
       'पार्सल', 'एयरपोर्ट', 'पकड़ा', 'ड्रग्स', 'ड्रग', 'सीबीआई', 'साइबर सेल', 'पुलिस', 'गिरफ्तार',
+      // Bengali
+      'পার্সেল', 'বিমানবন্দর', 'মাদক', 'পুলিশ', 'সিবিআই', 'গ্রেপ্তার', 'সাইবার সেল', 'ধরা পড়েছে',
+      // Tamil
+      'பார்சல்', 'விமான நிலையம்', 'போதை', 'போலீஸ்', 'சிபிஐ', 'கைது', 'சைபர்', 'பிடிபட்டது',
+      // Punjabi
+      'ਪਾਰਸਲ', 'ਏਅਰਪੋਰਟ', 'ਡਰੱਗ', 'ਪੁਲਿਸ', 'ਸੀਬੀਆਈ', 'ਗ੍ਰਿਫ਼ਤਾਰ', 'ਸਾਈਬਰ ਸੈੱਲ', 'ਫੜਿਆ',
     ],
   },
   {
@@ -76,6 +94,12 @@ const LOCAL_RULES: LocalRule[] = [
       'bail', 'stranded', 'hurt badly', 'trust me', 'life is at risk',
       'mushkil', 'madad karo', 'bachao', 'darr lag', 'doctor ne kaha',
       'डर', 'डर लग', 'बचाओ', 'मदद', 'अस्पताल', 'एक्सीडेंट',
+      // Bengali
+      'ভয়', 'বাঁচাও', 'সাহায্য', 'হাসপাতাল', 'দুর্ঘটনা',
+      // Tamil
+      'பயம்', 'காப்பாற்று', 'உதவி', 'மருத்துவமனை', 'விபத்து',
+      // Punjabi
+      'ਡਰ', 'ਬਚਾਓ', 'ਮਦਦ', 'ਹਸਪਤਾਲ', 'ਐਕਸੀਡੈਂਟ',
     ],
   },
   {
@@ -102,6 +126,12 @@ const LOCAL_RULES: LocalRule[] = [
       'anydesk', 'teamviewer', 'rustdesk', 'screen share', 'share screen',
       'share the code', 'verification code', 'kyc update', 'aadhaar', 'pan card',
       'ओटीपी', 'पिन', 'पासवर्ड', 'कोड बता', 'बता देना',
+      // Bengali
+      'ওটিপি', 'পিন', 'পাসওয়ার্ড', 'কোড বলো',
+      // Tamil
+      'ஓடிபி', 'பின்', 'கடவுச்சொல்', 'குறியீடு சொல்',
+      // Punjabi
+      'ਓਟੀਪੀ', 'ਪਿੰਨ', 'ਪਾਸਵਰਡ', 'ਕੋਡ ਦੱਸ',
     ],
   },
 ];
@@ -156,7 +186,7 @@ export function analyzeLocalTranscript(payload: {
 
   const amounts =
     text.match(
-      /(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?|\b[\d,]+(?:\.\d+)?\s?(?:rupees?|ruppes?|rupiya|lakh|lac|crore|thousand)\b|\b(?:send|pay|transfer)\s+(?:₹|rs\.?|inr)?\s?[\d,]{3,}\b/gi
+      /(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?|\b[\d,]+(?:\.\d+)?\s?(?:rupees?|ruppes?|rupiya|lakh|lac|crore|thousand|रुपये|रुपए|টাকা|রুপি|রুপী|ரூபாய்|ਰੁਪਏ)|\b(?:send|pay|transfer)\s+(?:₹|rs\.?|inr)?\s?[\d,]{3,}\b/gi
     ) ?? [];
 
   const codes = new Set(detectedPatterns.map((p) => p.code));

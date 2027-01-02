@@ -95,22 +95,47 @@ export const RELATIONSHIP_CUE_MAP: Array<{
     cues: [
       'beta', 'beti', 'son', 'daughter', 'bachche', 'bacche', 'mere lal',
       'my child', 'ghar aa', 'बेटा', 'बेटी', 'बच्चे', 'मेरे लाल',
+      // Bengali
+      'বাবা', 'মা', 'ছেলে', 'মেয়ে', 'বাচ্চা', 'খোকা', 'খুকু',
+      // Tamil
+      'மகனே', 'மகளே', 'கண்ணா', 'தங்கம்', 'குழந்தை',
+      // Punjabi
+      'putt', 'puttar', 'ਪੁੱਤ', 'ਪੁੱਤਰ', 'ਬੇਟਾ', 'ਬੇਟੀ', 'ਬੱਚੇ',
     ],
   },
   {
     relationships: ['Brother'],
     label: 'Brother',
-    cues: ['bhaiya', 'bhai', 'bro', 'brother', 'veer', 'भैया', 'भाई', 'ब्रो'],
+    cues: [
+      'bhaiya', 'bhai', 'bro', 'brother', 'veer', 'भैया', 'भाई', 'ब्रो',
+      // Bengali
+      'দাদা', 'ভাই', 'ভাইয়া', 'dada',
+      // Tamil
+      'அண்ணா', 'தம்பி', 'anna', 'thambi',
+      // Punjabi
+      'veere', 'veerji', 'ਵੀਰੇ', 'ਵੀਰ', 'ਭਾਈ', 'ਭਰਾ',
+    ],
   },
   {
     relationships: ['Sister'],
     label: 'Sister',
-    cues: ['behen', 'bhen', 'didi', 'sis', 'sister', 'बहन', 'दीदी', 'सिस'],
+    cues: [
+      'behen', 'bhen', 'didi', 'sis', 'sister', 'बहन', 'दीदी', 'सिस',
+      // Bengali
+      'দিদি', 'বোন', 'বোনু', 'bon',
+      // Tamil
+      'அக்கா', 'தங்கை', 'akka', 'thangai',
+      // Punjabi
+      'bhain', 'bhaine', 'ਭੈਣ', 'ਦੀਦੀ', 'ਬੀਬੀ',
+    ],
   },
   {
     relationships: ['Spouse'],
     label: 'Spouse / Partner',
-    cues: ['jaan', 'honey', 'baby', 'dear', 'suno', 'जान', 'सुनो'],
+    cues: [
+      'jaan', 'honey', 'baby', 'dear', 'suno', 'जान', 'सुनो',
+      'সোনা', 'শোনো', 'செல்லம்', 'ਕੇਹਣਾ', 'ਸੁਣੋ',
+    ],
   },
   {
     relationships: ['Executive'],

@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Info, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { SECURITY_POSTURE_ITEMS } from '@/data/mockPhase1';
+import { useLanguage } from '@/hooks/useLanguage';
 import { ROUTES } from '@/constants';
 
 export function SecuritySection() {
+  const { t } = useLanguage();
+
   return (
     <section
       id="security"
@@ -15,25 +17,21 @@ export function SecuritySection() {
           {/* Left column */}
           <div className="lg:col-span-5">
             <p className="font-mono text-[11px] font-medium tracking-[0.12em] text-[#22D3EE] uppercase">
-              Security & Governance
+              {t.landing.securityEyebrow}
             </p>
             <h2 className="mt-3 text-[28px] font-semibold tracking-[-0.025em] text-[#F8FAFC] sm:text-[34px]">
-              Built for verifiable judgment under pressure.
+              {t.landing.securityTitle}
             </h2>
             <p className="mt-3 text-[14.5px] leading-relaxed text-[#94A3B8]">
-              Security tools fail when they over-promise certainty. EchoTrace surfaces clear
-              probabilities, auditable context, and structured verification steps so people and
-              finance teams stay in control.
+              {t.landing.securitySubtitle}
             </p>
 
             <div className="mt-6 rounded-md border border-[#253244] bg-[#121923] p-4">
               <div className="flex items-start gap-2.5">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#38BDF8]" aria-hidden="true" />
                 <p className="text-[12.5px] leading-relaxed text-[#94A3B8]">
-                  <span className="font-medium text-[#F8FAFC]">Important Notice:</span> This
-                  interface is a frontend demonstration using synthetic mock data. It does not
-                  perform live audio processing, AI inference, or cryptographic credential
-                  verification.
+                  <span className="font-medium text-[#F8FAFC]">{t.landing.importantNoticeLabel}</span>{' '}
+                  {t.landing.importantNoticeBody}
                 </p>
               </div>
             </div>
@@ -45,12 +43,12 @@ export function SecuritySection() {
                   size="lg"
                   rightIcon={<ArrowRight className="h-4 w-4" />}
                 >
-                  Sign In to Demo
+                  {t.landing.securityCtaPrimary}
                 </Button>
               </Link>
               <Link to={ROUTES.signup}>
                 <Button variant="secondary" size="lg">
-                  Create Account
+                  {t.landing.securityCtaSecondary}
                 </Button>
               </Link>
             </div>
@@ -58,7 +56,7 @@ export function SecuritySection() {
 
           {/* Right column posture grid */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
-            {SECURITY_POSTURE_ITEMS.map((item) => (
+            {t.landing.securityPosture.map((item) => (
               <div
                 key={item.label}
                 className="rounded-lg border border-[#253244] bg-[#121923] p-5"

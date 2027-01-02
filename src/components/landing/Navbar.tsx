@@ -4,16 +4,26 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Menu, X } from 'lucide-react';
 import { EchoTraceLogo } from '@/components/brand/EchoTraceLogo';
 import { Button } from '@/components/ui/Button';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import { LANDING_NAV_ITEMS, ROUTES } from '@/constants';
+import { ROUTES } from '@/constants';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { cn } from '@/lib/utils';
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { isAuthenticated, user } = useAuth();
+  const { t } = useLanguage();
   const location = useLocation();
+
+  const navItems = [
+    { label: t.nav.platform, href: '#platform' },
+    { label: t.nav.protection, href: '#protection' },
+    { label: t.nav.howItWorks, href: '#how-it-works' },
+    { label: t.nav.security, href: '#security' },
+  ];
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -41,7 +51,7 @@ export function Navbar() {
         </Link>
 
         <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
-          {LANDING_NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <a
               key={item.href}
               href={item.href}
@@ -52,7 +62,8 @@ export function Navbar() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-1.5 md:flex">
+          <LanguageSwitcher compact />
           <ThemeToggle compact />
           {isAuthenticated && user ? (
             <Link
@@ -62,13 +73,13 @@ export function Navbar() {
               <span className="flex h-5 w-5 items-center justify-center rounded-sm bg-et-cyan/15 font-mono text-[10px] font-semibold text-et-cyan">
                 {user.avatarInitials}
               </span>
-              <span>Dashboard</span>
+              <span>{t.common.dashboard}</span>
             </Link>
           ) : (
             <>
               <Link to={ROUTES.login}>
                 <Button variant="ghost" size="sm" className="h-9 px-3 text-[12.5px]">
-                  Sign In
+                  {t.common.signIn}
                 </Button>
               </Link>
               <Link to={ROUTES.signup}>
@@ -78,14 +89,15 @@ export function Navbar() {
                   className="h-9 px-3 text-[12.5px]"
                   rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
                 >
-                  Get Started
+                  {t.common.getStarted}
                 </Button>
               </Link>
             </>
           )}
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-1.5 md:hidden">
+          <LanguageSwitcher compact />
           <ThemeToggle compact />
           <button
             type="button"
@@ -109,7 +121,7 @@ export function Navbar() {
             className="overflow-hidden border-t border-et-border bg-et-secondary md:hidden"
           >
             <div className="space-y-1 px-4 py-3">
-              {LANDING_NAV_ITEMS.map((item) => (
+              {navItems.map((item) => (
                 <a
                   key={item.href}
                   href={item.href}
@@ -123,19 +135,19 @@ export function Navbar() {
                 {isAuthenticated ? (
                   <Link to={ROUTES.overview} onClick={() => setMobileOpen(false)}>
                     <Button variant="primary" className="w-full">
-                      Open Dashboard
+                      {t.common.dashboard}
                     </Button>
                   </Link>
                 ) : (
                   <>
                     <Link to={ROUTES.login} onClick={() => setMobileOpen(false)}>
                       <Button variant="secondary" className="w-full">
-                        Sign In
+                        {t.common.signIn}
                       </Button>
                     </Link>
                     <Link to={ROUTES.signup} onClick={() => setMobileOpen(false)}>
                       <Button variant="primary" className="w-full">
-                        Get Started
+                        {t.common.getStarted}
                       </Button>
                     </Link>
                   </>

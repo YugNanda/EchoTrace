@@ -29,6 +29,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { ROUTES } from '@/constants';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useTheme } from '@/hooks/useTheme';
 import { riskApi } from '@/lib/riskApi';
 import { loadUserAnalyses } from '@/lib/userStore';
@@ -46,6 +47,7 @@ const KPI_ICONS = {
 export function OverviewPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const { theme } = useTheme();
 
   const [live, setLive] = useState<OverviewResponse | null>(null);
@@ -76,39 +78,39 @@ export function OverviewPage() {
   const kpis = [
     {
       id: 'total-analyses' as const,
-      label: 'Voice Analyses',
+      label: t.overview.kpiVoiceAnalyses,
       value: String(userAnalyses.length),
       change: 'Live',
       trend: 'up' as const,
-      period: 'recorded by your account',
+      period: t.overview.kpiVoiceAnalysesPeriod,
       info: 'Actual count of call recordings you uploaded and analyzed in Voice Analysis.',
     },
     {
       id: 'threats-detected' as const,
-      label: 'High-Risk Calls',
+      label: t.overview.kpiHighRisk,
       value: String(highRiskLocal.length),
-      change: highRiskLocal.length > 0 ? 'Flagged' : 'Clean',
+      change: highRiskLocal.length > 0 ? t.common.flagged : t.common.clean,
       trend: highRiskLocal.length > 0 ? ('up' as const) : ('down' as const),
-      period: 'score ≥ 55/100',
+      period: t.overview.kpiHighRiskPeriod,
       info: 'Uploaded calls crossing the elevated fraud probability threshold.',
     },
     {
       id: 'high-risk' as const,
-      label: 'Trusted Voiceprints',
+      label: t.overview.kpiVoiceprints,
       value: `${userVoiceprints.length} / 5`,
-      change: userVoiceprints.length > 0 ? 'Enrolled' : 'Empty',
+      change: userVoiceprints.length > 0 ? t.common.enrolled : t.common.empty,
       trend: 'up' as const,
-      period: 'parents / key contacts',
+      period: t.overview.kpiVoiceprintsPeriod,
       info: 'Enrolled acoustic frequency profiles used for real-time voice mismatch checks.',
     },
     {
       id: 'protected-tx' as const,
-      label: 'Cloud STT Engine',
-      value: online ? 'Active' : 'Local',
+      label: t.overview.kpiSttEngine,
+      value: online ? t.common.active : t.common.local,
       change: online ? 'Gemini' : 'Fallback',
       trend: 'up' as const,
-      period: 'Hindi / Hinglish / English',
-      info: 'Indicates live connection to EchoTrace FastAPI NLP & Gemini Speech-to-Text.',
+      period: t.overview.kpiSttEnginePeriod,
+      info: 'Indicates live connection to EchoTrace FastAPI NLP & Gemini Speech-to-Text across English, Hindi, Bengali, Tamil, and Punjabi.',
     },
   ];
 
@@ -158,7 +160,7 @@ export function OverviewPage() {
         };
 
   return (
-    <AppLayout title="Security Overview" breadcrumb="Risk Intelligence Dashboard">
+    <AppLayout title={t.overview.title} breadcrumb={t.overview.breadcrumb}>
       <div className="space-y-5">
         <BackendStatusBanner
           online={online}
@@ -223,24 +225,24 @@ export function OverviewPage() {
             <CardHeader className="px-4 py-3">
               <div className="flex items-center gap-1.5">
                 <h2 className="text-[13.5px] font-semibold text-et-text">
-                  Risk Activity Timeline
+                  {t.overview.timelineTitle}
                 </h2>
                 <InfoTip
-                  title="Risk Activity Timeline"
+                  title={t.overview.timelineTitle}
                   text="Tracks daily evaluated audio sessions alongside flagged anomalies so teams can spot impersonation surges."
                   align="left"
                 />
               </div>
-              <span className="font-mono text-[10.5px] text-et-text-muted">Last 14 days</span>
+              <span className="font-mono text-[10.5px] text-et-text-muted">Live</span>
             </CardHeader>
             <CardBody className="h-[250px] p-4">
               {timelineData.length === 0 ? (
                 <EmptyState
-                  title="No analyses recorded yet"
-                  description="Upload a call recording in Voice Analysis to populate your real-time risk timeline."
+                  title={t.overview.noTimelineTitle}
+                  description={t.overview.noTimelineDesc}
                   action={
                     <Link to={ROUTES.voiceAnalysis}>
-                      <Button variant="primary" size="sm">Analyze Recording</Button>
+                      <Button variant="primary" size="sm">{t.overview.analyzeRecording}</Button>
                     </Link>
                   }
                 />
@@ -304,22 +306,22 @@ export function OverviewPage() {
           <Card className="lg:col-span-5">
             <CardHeader className="px-4 py-3">
               <div className="flex items-center gap-1.5">
-                <h2 className="text-[13.5px] font-semibold text-et-text">Threat Distribution</h2>
+                <h2 className="text-[13.5px] font-semibold text-et-text">{t.overview.threatDistTitle}</h2>
                 <InfoTip
-                  title="Threat Distribution"
+                  title={t.overview.threatDistTitle}
                   text="Live breakdown of reported incidents by fraud category directly from the FastAPI database."
                   align="left"
                 />
               </div>
               <span className="font-mono text-[10.5px] text-et-text-muted">
-                {threatData.reduce((s, x) => s + x.count, 0)} incidents
+                {threatData.reduce((s, x) => s + x.count, 0)} {t.overview.incidentsSuffix}
               </span>
             </CardHeader>
             <CardBody className="h-[250px] p-4">
               {threatData.length === 0 ? (
                 <EmptyState
-                  title="No threats reported yet"
-                  description="Flagged incidents filed in Incident Reports will automatically group here."
+                  title={t.overview.noThreatsTitle}
+                  description={t.overview.noThreatsDesc}
                 />
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
@@ -382,10 +384,10 @@ export function OverviewPage() {
             <CardHeader className="px-4 py-3">
               <div className="flex items-center gap-1.5">
                 <h2 className="text-[13.5px] font-semibold text-et-text">
-                  Recent Voice Analyses
+                  {t.overview.recentTitle}
                 </h2>
                 <InfoTip
-                  title="Recent Voice Analyses"
+                  title={t.overview.recentTitle}
                   text="Open Voice Analysis to inspect acoustic profiles, or jump into Conversation Risk Engine for live NLP scoring."
                   align="left"
                 />
@@ -393,7 +395,7 @@ export function OverviewPage() {
               <div className="flex gap-2">
                 <Link to={ROUTES.liveProtection}>
                   <Button variant="outline" size="sm">
-                    NLP Engine
+                    {t.overview.nlpEngine}
                   </Button>
                 </Link>
                 <Link to={ROUTES.cyberCell}>
@@ -402,7 +404,7 @@ export function OverviewPage() {
                     size="sm"
                     rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
                   >
-                    Cyber Cell
+                    {t.overview.cyberCell}
                   </Button>
                 </Link>
               </div>
@@ -411,10 +413,10 @@ export function OverviewPage() {
               <table className="w-full min-w-[540px] text-left text-[12.5px]">
                 <thead className="border-b border-et-border bg-et-secondary font-mono text-[10px] tracking-[0.06em] text-et-text-muted uppercase">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Recording</th>
-                    <th className="px-3 py-2.5 font-medium">Synthetic Prob.</th>
-                    <th className="px-3 py-2.5 font-medium">Classification</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Date</th>
+                    <th className="px-4 py-2.5 font-medium">{t.overview.colRecording}</th>
+                    <th className="px-3 py-2.5 font-medium">{t.overview.colProb}</th>
+                    <th className="px-3 py-2.5 font-medium">{t.overview.colClass}</th>
+                    <th className="px-4 py-2.5 text-right font-medium">{t.overview.colDate}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-et-border">
@@ -422,15 +424,15 @@ export function OverviewPage() {
                     <tr>
                       <td colSpan={4}>
                         <EmptyState
-                          title="Your analysis history is clean"
-                          description="Enroll up to 5 trusted voices in Voiceprint Vault, then upload any suspicious call to analyze it here."
+                          title={t.overview.cleanHistoryTitle}
+                          description={t.overview.cleanHistoryDesc}
                           action={
                             <div className="flex flex-wrap justify-center gap-2">
                               <Link to={ROUTES.voiceprintVault}>
-                                <Button variant="secondary" size="sm">Voiceprint Vault</Button>
+                                <Button variant="secondary" size="sm">{t.nav.voiceprintVault}</Button>
                               </Link>
                               <Link to={ROUTES.voiceAnalysis}>
-                                <Button variant="primary" size="sm">Upload Recording</Button>
+                                <Button variant="primary" size="sm">{t.overview.uploadRecording}</Button>
                               </Link>
                             </div>
                           }
@@ -484,9 +486,9 @@ export function OverviewPage() {
             <div>
               <CardHeader className="px-4 py-3">
                 <div className="flex items-center gap-1.5">
-                  <h2 className="text-[13.5px] font-semibold text-et-text">Security Alerts</h2>
+                  <h2 className="text-[13.5px] font-semibold text-et-text">{t.overview.alertsTitle}</h2>
                   <InfoTip
-                    title="Security Alerts"
+                    title={t.overview.alertsTitle}
                     text="Live operational alerts pulled from the latest reported incidents in the Risk Intelligence backend."
                   />
                 </div>
@@ -526,7 +528,7 @@ export function OverviewPage() {
                 <span>{user?.securityLevel ?? 'Enhanced Tier 2'}</span>
               </span>
               <Link to={ROUTES.profile} className="font-medium text-et-cyan hover:text-et-sky">
-                Settings
+                {t.common.settings}
               </Link>
             </div>
           </Card>

@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { EchoTraceLogo } from '@/components/brand/EchoTraceLogo';
 import { TechnicalCanvas } from '@/components/ui/TechnicalCanvas';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { AuthSignalVisual } from '@/components/auth/AuthSignalVisual';
 import { AUTH_TRUST_INDICATORS } from '@/data/mockPhase1';
+import { useLanguage } from '@/hooks/useLanguage';
 import { ROUTES } from '@/constants';
 
 interface AuthLayoutProps {
@@ -15,6 +17,7 @@ interface AuthLayoutProps {
 }
 
 export function AuthLayout({ children, panelTitle, panelDescription }: AuthLayoutProps) {
+  const { t } = useLanguage();
   return (
     <div className="grid min-h-screen bg-et-bg lg:grid-cols-12">
       <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-et-border bg-et-secondary p-9 lg:col-span-5 lg:flex xl:p-11">
@@ -28,7 +31,7 @@ export function AuthLayout({ children, panelTitle, panelDescription }: AuthLayou
           <div className="mt-12 max-w-md">
             <div className="inline-flex items-center gap-2 rounded border border-et-border bg-et-surface px-2.5 py-1 font-mono text-[10px] tracking-[0.06em] text-et-text-secondary uppercase">
               <ShieldCheck className="h-3.5 w-3.5 text-et-cyan" aria-hidden="true" />
-              <span>Protected Access Perimeter</span>
+              <span>{t.auth.protectedPerimeter}</span>
             </div>
 
             <h1 className="mt-4 text-[26px] leading-[1.2] font-semibold tracking-[-0.025em] text-et-text">
@@ -71,10 +74,11 @@ export function AuthLayout({ children, panelTitle, panelDescription }: AuthLayou
             className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-et-text-secondary transition-colors hover:text-et-text"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Back to EchoTrace</span>
+            <span>{t.common.backToHome}</span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <LanguageSwitcher compact />
             <ThemeToggle compact />
             <Link to={ROUTES.home} className="lg:hidden">
               <EchoTraceLogo size="sm" showWordmark={false} />

@@ -11,18 +11,14 @@ import { SecuritySection } from '@/components/landing/SecuritySection';
 import { Footer } from '@/components/landing/Footer';
 import { Button } from '@/components/ui/Button';
 import { TechnicalCanvas } from '@/components/ui/TechnicalCanvas';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { ROUTES } from '@/constants';
-
-const TRUST_METRICS = [
-  { label: 'Detection Posture', value: 'Multi-Signal', detail: 'Spectral + behavioral' },
-  { label: 'Verification Flow', value: 'Out-of-Band', detail: 'Dual-channel checks' },
-  { label: 'Response Guidance', value: '1930 Ready', detail: 'Evidence preservation' },
-];
 
 export function LandingPage() {
   const heroRef = useRef<HTMLDivElement | null>(null);
   const reducedMotion = useReducedMotion();
+  const { t } = useLanguage();
 
   useEffect(() => {
     const container = heroRef.current;
@@ -68,24 +64,23 @@ export function LandingPage() {
                   className="inline-flex items-center gap-2 rounded border border-et-border bg-et-surface px-2.5 py-1 font-mono text-[10.5px] tracking-[0.06em] text-et-text-secondary uppercase"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 text-et-cyan" aria-hidden="true" />
-                  <span>Voice Fraud Intelligence Platform</span>
+                  <span>{t.landing.heroBadge}</span>
                 </div>
 
                 <h1
                   data-hero-reveal
                   className="mt-4 text-[30px] leading-[1.1] font-semibold tracking-[-0.032em] text-et-text sm:text-[42px] lg:text-[46px]"
                 >
-                  Trust the Voice.
+                  {t.landing.heroLine1}
                   <br />
-                  <span className="text-et-cyan">Verify the Identity.</span>
+                  <span className="text-et-cyan">{t.landing.heroLine2}</span>
                 </h1>
 
                 <p
                   data-hero-reveal
                   className="mt-4 max-w-lg text-[14.5px] leading-[1.6] text-et-text-secondary sm:text-[15px]"
                 >
-                  Detect synthetic voice impersonation, identify suspicious financial requests
-                  and prevent voice-based fraud before money leaves your account.
+                  {t.landing.heroSubtitle}
                 </p>
 
                 <div data-hero-reveal className="mt-6 flex flex-wrap items-center gap-2.5">
@@ -95,12 +90,12 @@ export function LandingPage() {
                       size="md"
                       rightIcon={<ArrowRight className="h-4 w-4" />}
                     >
-                      Get Protected
+                      {t.landing.ctaPrimary}
                     </Button>
                   </Link>
                   <a href="#platform">
                     <Button variant="secondary" size="md">
-                      Explore Platform
+                      {t.landing.ctaSecondary}
                     </Button>
                   </a>
                 </div>
@@ -109,7 +104,7 @@ export function LandingPage() {
                   data-hero-reveal
                   className="mt-8 grid grid-cols-1 gap-3.5 border-t border-et-border pt-5 sm:grid-cols-3"
                 >
-                  {TRUST_METRICS.map((item) => (
+                  {t.landing.metrics.map((item) => (
                     <div key={item.label}>
                       <dt className="font-mono text-[9.5px] tracking-[0.08em] text-et-text-muted uppercase">
                         {item.label}

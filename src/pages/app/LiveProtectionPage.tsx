@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/Input';
 import { PulseWaveform } from '@/components/ui/PulseWaveform';
 import { ROUTES } from '@/constants';
 import { LIVE_SIMULATION_FLAGS } from '@/data/mockPhase2';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useToast } from '@/hooks/useToast';
 import { riskApi } from '@/lib/riskApi';
 import { analyzeLocalTranscript } from '@/lib/localNlp';
@@ -111,6 +112,7 @@ function renderHighlightedTranscript(text: string, spans: HighlightedSpan[]) {
 }
 
 export function LiveProtectionPage() {
+  const { t } = useLanguage();
   const { pushToast } = useToast();
   const navigate = useNavigate();
 
@@ -325,7 +327,7 @@ export function LiveProtectionPage() {
   const overallSim = monitoring ? Math.round((urgencySim + financeSim + manipSim) / 3) : 0;
 
   return (
-    <AppLayout title="Conversation Risk Engine" breadcrumb="NLP Pattern Detection">
+    <AppLayout title={t.moduleTitles.liveProtectionTitle} breadcrumb={t.moduleTitles.liveProtectionBreadcrumb}>
       <div className="space-y-5">
         <BackendStatusBanner
           online={online}

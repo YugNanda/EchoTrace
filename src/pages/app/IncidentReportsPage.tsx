@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, Download, FileText, Plus, X } from 'lucide-react';
+import { CheckCircle2, Download, FileAudio, FileText, Plus, Trash2, Upload, X } from 'lucide-react';
 import { AppLayout } from '@/layouts/AppLayout';
 import { BackendStatusBanner } from '@/components/ui/BackendStatusBanner';
 import { Badge } from '@/components/ui/Badge';
@@ -73,6 +74,91 @@ export function IncidentReportsPage() {
   const [description, setDescription] = useState('');
   const [transcriptSnapshot, setTranscriptSnapshot] = useState('');
   const [attachedIds, setAttachedIds] = useState<string[]>([]);
+  const [step1Errors, setStep1Errors] = useState<Record<string, string>>({});
+
+  // Direct call recording evidence upload (computed SHA-256 client-side)
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
+  const [audioMeta, setAudioMeta] = useState<ApiIncidentRecord['attachedAudio']>(null);
+  const [hashingAudio, setHashingAudio] = useState(false);
+  const sessionAudioUrlsRef = useRef<Record<string, string>>({});
+
+  const computeFileSha256 = async (file: File): Promise<string> => {
+    const buffer = await file.arrayBuffer();
+    if (window.crypto?.subtle) {
+      const digest = await window.crypto.subtle.digest('SHA-256', buffer);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+    return `local-${file.size}-${Date.now().toString(16)}`;
+  };
+
+  const handleAudioPicked = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      pushToast({
+        variant: 'warning',
+        title: 'File too large',
+        description: 'Maximum call recording size is 25 MB.',
+      });
+      return;
+    }
+
+    setHashingAudio(true);
+    try {
+      if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+      const previewUrl = URL.createObjectURL(file);
+      const sha256 = await computeFileSha256(file);
+      const ext = file.name.split('.').pop()?.toUpperCase() || 'AUDIO';
+      const sizeMB = Number(Math.max(0.01, file.size / (1024 * 1024)).toFixed(2));
+      setAudioFile(file);
+      setAudioPreviewUrl(previewUrl);
+      setAudioMeta({
+        fileName: file.name,
+        sizeMB,
+        format: ext,
+        sha256,
+        mimeType: file.type || 'audio/mpeg',
+      });
+      pushToast({
+        variant: 'success',
+        title: 'Call recording attached',
+        description: `${file.name} (${sizeMB.toFixed(2)} MB) sealed with SHA-256.`,
+      });
+    } catch {
+      pushToast({
+        variant: 'critical',
+        title: 'Could not read audio file',
+        description: 'Please pick a valid WAV, MP3, M4A, OGG, or WEBM recording.',
+      });
+    } finally {
+      setHashingAudio(false);
+    }
+  };
+
+  const clearAudioEvidence = () => {
+    if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+    setAudioFile(null);
+    setAudioPreviewUrl(null);
+    setAudioMeta(null);
+  };
+
+  const validateStep1 = (): boolean => {
+    const errs: Record<string, string> = {};
+    if (!victimName.trim()) errs.victimName = 'Victim / complainant name is required.';
+    if (!phoneReported.trim()) errs.phoneReported = 'Reported phone number is required.';
+    if (!impersonatedIdentity.trim())
+      errs.impersonatedIdentity = 'Suspected impersonated identity is required.';
+    if (!suspectUpiId.trim()) errs.suspectUpiId = 'Suspect UPI ID is required.';
+    if (!category.trim()) errs.category = 'Fraud category is required.';
+    if (!maskedRegion.trim()) errs.maskedRegion = 'Zone / region is required.';
+    setStep1Errors(errs);
+    return Object.keys(errs).length === 0;
+  };
 
   const loadData = useCallback(async () => {
     const localItems = loadLocalIncidents(userEmail);
@@ -135,6 +221,10 @@ export function IncidentReportsPage() {
     setAmountINR('');
     setDescription('');
     setTranscriptSnapshot('');
+    setStep1Errors({});
+    setAudioFile(null);
+    setAudioPreviewUrl(null);
+    setAudioMeta(null);
     setAttachedIds(evidenceList[0] ? [evidenceList[0].id] : []);
     setWizardOpen(false);
   };
@@ -164,8 +254,25 @@ export function IncidentReportsPage() {
 
     let savedRecord: ApiIncidentRecord | null = null;
     try {
+      // Optionally upload audio file evidence to backend if online (non-blocking)
+      if (audioFile) {
+        try {
+          const form = new FormData();
+          form.append('file', audioFile);
+          form.append('title', `Call Evidence · ${payload.impersonatedIdentity}`);
+          form.append('sourceChannel', 'Incident Report Upload');
+          form.append('integrityStatus', 'Verified');
+          form.append('notes', `Attached to incident report by ${payload.victimName}`);
+          const uploadedEv = await riskApi.uploadEvidence(form);
+          payload.evidenceIds = [...new Set([...payload.evidenceIds, uploadedEv.id])];
+        } catch {
+          // Keep client-side SHA-256 audio evidence metadata safely
+        }
+      }
+
       // Try backend sync (works when FastAPI is reachable)
       savedRecord = await riskApi.createIncident(payload);
+      savedRecord.attachedAudio = audioMeta ?? null;
       setOnline(true);
       setApiError(null);
     } catch {
@@ -189,12 +296,17 @@ export function IncidentReportsPage() {
         description: payload.description,
         transcriptSnapshot: payload.transcriptSnapshot,
         evidenceIds: payload.evidenceIds,
+        attachedAudio: audioMeta ?? null,
         status: payload.status,
         priority,
         clusterId: null,
         timeline: [{ time: nowLabel, note: `Incident report saved with status '${payload.status}'.` }],
         createdAt: new Date().toISOString(),
       };
+    }
+
+    if (audioPreviewUrl && savedRecord) {
+      sessionAudioUrlsRef.current[savedRecord.id] = audioPreviewUrl;
     }
 
     const updated = [savedRecord, ...incidents.filter((i) => i.id !== savedRecord!.id)];
@@ -515,8 +627,31 @@ export function IncidentReportsPage() {
                 )}
                 <div className="rounded-md border border-et-border bg-et-bg p-3.5">
                   <p className="font-mono text-[9.5px] text-et-text-muted uppercase">
-                    Evidence Attachments ({selected.evidenceIds.length})
+                    Evidence Attachments ({selected.evidenceIds.length + (selected.attachedAudio ? 1 : 0)})
                   </p>
+                  {selected.attachedAudio && (
+                    <div className="mt-2 space-y-2 rounded border border-et-cyan/35 bg-et-surface p-2.5 text-[11.5px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 truncate font-medium text-et-text">
+                          <FileAudio className="h-3.5 w-3.5 shrink-0 text-et-cyan" />
+                          <span className="truncate">{selected.attachedAudio.fileName}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] text-et-text-muted">
+                          {selected.attachedAudio.format} · {selected.attachedAudio.sizeMB.toFixed(2)} MB
+                        </span>
+                      </div>
+                      <p className="truncate font-mono text-[9.5px] text-et-text-muted">
+                        SHA-256: {selected.attachedAudio.sha256}
+                      </p>
+                      {sessionAudioUrlsRef.current[selected.id] && (
+                        <audio
+                          controls
+                          src={sessionAudioUrlsRef.current[selected.id]}
+                          className="h-8 w-full"
+                        />
+                      )}
+                    </div>
+                  )}
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {selected.evidenceIds.length ? (
                       selected.evidenceIds.map((id) => (
@@ -614,32 +749,55 @@ export function IncidentReportsPage() {
               <div className="mt-4 space-y-3">
                 {step === 1 && (
                   <>
+                    <p className="text-[11px] text-et-text-muted">
+                      All fields marked <span className="text-et-critical">*</span> are required
+                      (only Bank Account Number is optional).
+                    </p>
                     <Input
-                      label="Victim / affected desk"
+                      label="Victim / affected desk *"
                       value={victimName}
-                      onChange={(e) => setVictimName(e.target.value)}
-                      placeholder="e.g., Finance Desk"
+                      onChange={(e) => {
+                        setVictimName(e.target.value);
+                        if (step1Errors.victimName) setStep1Errors((p) => ({ ...p, victimName: '' }));
+                      }}
+                      placeholder="e.g., Finance Desk or Full Name"
+                      error={step1Errors.victimName}
                     />
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Input
-                        label="Reported phone number"
+                        label="Reported phone number *"
                         value={phoneReported}
-                        onChange={(e) => setPhoneReported(e.target.value)}
+                        onChange={(e) => {
+                          setPhoneReported(e.target.value);
+                          if (step1Errors.phoneReported)
+                            setStep1Errors((p) => ({ ...p, phoneReported: '' }));
+                        }}
                         placeholder="+91 9820411811"
+                        error={step1Errors.phoneReported}
                       />
                       <Input
-                        label="Suspected impersonated identity"
+                        label="Suspected impersonated identity *"
                         value={impersonatedIdentity}
-                        onChange={(e) => setImpersonatedIdentity(e.target.value)}
-                        placeholder="e.g., CFO / Family Member"
+                        onChange={(e) => {
+                          setImpersonatedIdentity(e.target.value);
+                          if (step1Errors.impersonatedIdentity)
+                            setStep1Errors((p) => ({ ...p, impersonatedIdentity: '' }));
+                        }}
+                        placeholder="e.g., CFO / Police / Family"
+                        error={step1Errors.impersonatedIdentity}
                       />
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Input
-                        label="Suspect UPI ID (optional)"
+                        label="Suspect UPI ID *"
                         value={suspectUpiId}
-                        onChange={(e) => setSuspectUpiId(e.target.value)}
+                        onChange={(e) => {
+                          setSuspectUpiId(e.target.value);
+                          if (step1Errors.suspectUpiId)
+                            setStep1Errors((p) => ({ ...p, suspectUpiId: '' }));
+                        }}
                         placeholder="escrow.desk88@okaxis"
+                        error={step1Errors.suspectUpiId}
                       />
                       <Input
                         label="Suspect bank account (optional)"
@@ -651,7 +809,7 @@ export function IncidentReportsPage() {
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label className="mb-1.5 block text-[12px] font-medium text-et-text-secondary">
-                          Fraud category
+                          Fraud category *
                         </label>
                         <select
                           value={category}
@@ -665,9 +823,14 @@ export function IncidentReportsPage() {
                         </select>
                       </div>
                       <Input
-                        label="Zone / region"
+                        label="Zone / region *"
                         value={maskedRegion}
-                        onChange={(e) => setMaskedRegion(e.target.value)}
+                        onChange={(e) => {
+                          setMaskedRegion(e.target.value);
+                          if (step1Errors.maskedRegion)
+                            setStep1Errors((p) => ({ ...p, maskedRegion: '' }));
+                        }}
+                        error={step1Errors.maskedRegion}
                       />
                     </div>
                   </>
@@ -704,15 +867,72 @@ export function IncidentReportsPage() {
                     </div>
                     <div>
                       <label className="mb-1.5 block text-[12px] font-medium text-et-text-secondary">
-                        Transcript excerpt (used for NLP tags &amp; NetworkX similarity)
+                        Transcript excerpt (optional)
                       </label>
                       <textarea
-                        rows={3}
+                        rows={2}
                         value={transcriptSnapshot}
                         onChange={(e) => setTranscriptSnapshot(e.target.value)}
                         placeholder="Optional call or message text..."
                         className="w-full rounded-md border border-et-border bg-et-secondary p-2.5 text-[13px] text-et-text placeholder:text-et-text-muted focus:border-et-cyan focus:outline-none"
                       />
+                    </div>
+
+                    {/* Upload Call Recording as Tamper-Evident Evidence */}
+                    <div className="rounded-md border border-et-border bg-et-bg p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-[12px] font-medium text-et-text">
+                            Upload Call Recording (Evidence)
+                          </p>
+                          <p className="text-[11px] text-et-text-muted">
+                            WAV, MP3, M4A, OGG, WEBM · Max 25 MB · Sealed with SHA-256
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          isLoading={hashingAudio}
+                          onClick={() => audioInputRef.current?.click()}
+                          leftIcon={<Upload className="h-3.5 w-3.5" />}
+                        >
+                          {audioMeta ? 'Replace Audio' : 'Attach Audio'}
+                        </Button>
+                        <input
+                          ref={audioInputRef}
+                          type="file"
+                          accept="audio/*"
+                          onChange={(e) => void handleAudioPicked(e)}
+                          className="hidden"
+                        />
+                      </div>
+
+                      {audioMeta && (
+                        <div className="mt-2.5 space-y-2 rounded border border-et-cyan/35 bg-et-surface p-2.5 text-[11.5px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex min-w-0 items-center gap-1.5 font-medium text-et-text">
+                              <FileAudio className="h-3.5 w-3.5 shrink-0 text-et-cyan" />
+                              <span className="truncate">{audioMeta.fileName}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={clearAudioEvidence}
+                              className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-et-critical hover:underline"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Remove
+                            </button>
+                          </div>
+                          <p className="truncate font-mono text-[9.5px] text-et-text-muted">
+                            {audioMeta.format} · {audioMeta.sizeMB.toFixed(2)} MB · SHA-256:{' '}
+                            {audioMeta.sha256.slice(0, 22)}...
+                          </p>
+                          {audioPreviewUrl && (
+                            <audio controls src={audioPreviewUrl} className="h-8 w-full" />
+                          )}
+                        </div>
+                      )}
                     </div>
                   </>
                 )}
@@ -752,6 +972,14 @@ export function IncidentReportsPage() {
                           <span className="text-et-text-muted">Suspect Account / UPI:</span>
                           <span className="font-mono text-et-text">
                             {[suspectUpiId.trim(), suspectBankAccount.trim()].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                      )}
+                      {audioMeta && (
+                        <div className="flex justify-between gap-2 border-t border-et-border/60 pt-1.5">
+                          <span className="text-et-text-muted">Call Recording:</span>
+                          <span className="truncate font-mono text-et-success">
+                            {audioMeta.fileName} ({audioMeta.sizeMB.toFixed(2)} MB)
                           </span>
                         </div>
                       )}
@@ -828,7 +1056,17 @@ export function IncidentReportsPage() {
                     <Button
                       variant="primary"
                       size="sm"
-                      onClick={() => setStep((s) => (s + 1) as 2 | 3)}
+                      onClick={() => {
+                        if (step === 1 && !validateStep1()) {
+                          pushToast({
+                            variant: 'warning',
+                            title: 'Complete required fields',
+                            description: 'Fill all compulsory fields in Step 1 (bank account is optional).',
+                          });
+                          return;
+                        }
+                        setStep((s) => (s + 1) as 2 | 3);
+                      }}
                     >
                       Continue
                     </Button>

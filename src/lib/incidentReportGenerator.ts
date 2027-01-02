@@ -171,7 +171,18 @@ export function generateBankPoliceReportHtml(inc: ApiIncidentRecord): string {
         : ''
     }
 
-    <h2>${inc.transcriptSnapshot ? '5' : '4'}. Report Timeline</h2>
+    ${
+      inc.attachedAudio
+        ? `<h2>${inc.transcriptSnapshot ? '5' : '4'}. Attached Call Recording Evidence</h2>
+           <table>
+             <tr><th>Audio File Name</th><td class="mono">${escapeHtml(inc.attachedAudio.fileName)}</td></tr>
+             <tr><th>Format / Size</th><td>${escapeHtml(inc.attachedAudio.format)} · ${escapeHtml(inc.attachedAudio.sizeMB.toFixed(2))} MB</td></tr>
+             <tr><th>SHA-256 Integrity Hash</th><td class="mono" style="word-break:break-all">${escapeHtml(inc.attachedAudio.sha256)}</td></tr>
+           </table>`
+        : ''
+    }
+
+    <h2>${4 + (inc.transcriptSnapshot ? 1 : 0) + (inc.attachedAudio ? 1 : 0)}. Report Timeline</h2>
     <table>${timelineRows}</table>
 
     <div class="helpline">

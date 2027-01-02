@@ -206,6 +206,13 @@ export interface ApiIncidentRecord {
   description: string;
   transcriptSnapshot?: string;
   evidenceIds: string[];
+  attachedAudio?: {
+    fileName: string;
+    sizeMB: number;
+    format: string;
+    sha256: string;
+    mimeType?: string;
+  } | null;
   modusOperandiTags?: string[];
   status: 'Draft' | 'Submitted' | 'Under Review' | 'Resolved';
   priority: 'Critical' | 'High' | 'Medium';

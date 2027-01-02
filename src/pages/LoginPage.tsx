@@ -46,7 +46,7 @@ function generateSixDigitCode(): string {
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { signInWithApi, backendStatus } = useAuth();
+  const { signInWithApi, recordLocalCredential, backendStatus } = useAuth();
   const { t } = useLanguage();
   const { pushToast } = useToast();
   const reducedMotion = useReducedMotion();
@@ -88,9 +88,36 @@ export function LoginPage() {
     onError?: (message: string) => void
   ) => {
     setIsScrambling(true);
+    // Start authentication immediately in parallel with the scramble animation
+    const actionPromise = action();
+    const minDelayPromise = reducedMotion
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          timersRef.current.timeout = window.setTimeout(resolve, 680);
+        });
 
-    const finish = async () => {
-      const outcome = await action();
+    if (!reducedMotion) {
+      let step = 0;
+      const totalSteps = 12;
+      const hexChars = '0123456789ABCDEF';
+      setScrambleLabel(generateHexStream(16).toUpperCase());
+
+      timersRef.current.interval = window.setInterval(() => {
+        step += 1;
+        const locked = Math.floor((Math.min(step, totalSteps) / totalSteps) * targetLabel.length);
+        const next = targetLabel
+          .split('')
+          .map((char, idx) => {
+            if (char === ' ' || char === '·') return char;
+            if (idx < locked) return char;
+            return hexChars[Math.floor(Math.random() * hexChars.length)];
+          })
+          .join('');
+        setScrambleLabel(next);
+      }, 55);
+    }
+
+    void Promise.all([actionPromise, minDelayPromise]).then(([outcome]) => {
       if (timersRef.current.interval) window.clearInterval(timersRef.current.interval);
       setIsScrambling(false);
       setIsResetting(false);
@@ -114,35 +141,7 @@ export function LoginPage() {
         description: outcome.mode === 'live' ? liveDesc : demoDesc,
       });
       navigate(ROUTES.overview, { replace: true });
-    };
-
-    if (reducedMotion) {
-      void finish();
-      return;
-    }
-
-    let step = 0;
-    const totalSteps = 14;
-    const hexChars = '0123456789ABCDEF';
-    setScrambleLabel(generateHexStream(16).toUpperCase());
-
-    timersRef.current.interval = window.setInterval(() => {
-      step += 1;
-      const locked = Math.floor((step / totalSteps) * targetLabel.length);
-      const next = targetLabel
-        .split('')
-        .map((char, idx) => {
-          if (char === ' ' || char === '·') return char;
-          if (idx < locked) return char;
-          return hexChars[Math.floor(Math.random() * hexChars.length)];
-        })
-        .join('');
-      setScrambleLabel(next);
-    }, 55);
-
-    timersRef.current.timeout = window.setTimeout(() => {
-      void finish();
-    }, 850);
+    });
   };
 
   const validateSignIn = (): boolean => {
@@ -296,6 +295,7 @@ export function LoginPage() {
       }
     }
 
+    await recordLocalCredential(resetEmail, newPassword);
     setEmail(resetEmail);
     setPassword(newPassword);
     runScrambleAndRedirect(

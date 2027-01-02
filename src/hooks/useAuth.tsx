@@ -13,6 +13,58 @@ import { generateMockAccountId, generateMockFingerprint, getInitials } from '@/l
 import type { UserProfile } from '@/types';
 
 const STORAGE_KEY = 'echotrace.phase1.session';
+const ACCOUNTS_KEY = 'echotrace.accounts.v1';
+
+interface LocalAccountRecord {
+  email: string;
+  fullName: string;
+  passwordHash: string;
+  updatedAt: string;
+}
+
+async function hashCredential(email: string, password: string): Promise<string> {
+  const input = `echotrace.v1:${email.trim().toLowerCase()}:${password}`;
+  if (typeof window !== 'undefined' && window.crypto?.subtle) {
+    const buf = new TextEncoder().encode(input);
+    const digest = await window.crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  // Fallback non-empty hash for restricted HTTP contexts
+  let h = 0;
+  for (let i = 0; i < input.length; i++) {
+    h = ((h << 5) - h + input.charCodeAt(i)) | 0;
+  }
+  return `fb-${Math.abs(h).toString(16)}`;
+}
+
+function loadLocalAccounts(): LocalAccountRecord[] {
+  try {
+    const raw = window.localStorage.getItem(ACCOUNTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as LocalAccountRecord[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalAccount(record: LocalAccountRecord): void {
+  try {
+    const list = loadLocalAccounts().filter(
+      (a) => a.email.toLowerCase() !== record.email.toLowerCase()
+    );
+    window.localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([record, ...list]));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function findLocalAccount(email: string): LocalAccountRecord | undefined {
+  const norm = email.trim().toLowerCase();
+  return loadLocalAccounts().find((a) => a.email.toLowerCase() === norm);
+}
 
 type BackendStatus = 'checking' | 'connected' | 'demo';
 
@@ -34,6 +86,7 @@ interface AuthContextValue {
   }) => Promise<{ ok: boolean; mode: 'live' | 'demo'; error?: string }>;
   signOut: () => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
+  recordLocalCredential: (email: string, password: string, fullName?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -195,26 +248,112 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [persistUser]
   );
 
+  const recordLocalCredential = useCallback(
+    async (email: string, password: string, fullName?: string) => {
+      const normalized = email.trim().toLowerCase();
+      const existing = findLocalAccount(normalized);
+      const displayName =
+        fullName?.trim() ||
+        existing?.fullName ||
+        normalized
+          .split('@')[0]
+          .replace(/[._-]+/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+      const passwordHash = await hashCredential(normalized, password);
+      saveLocalAccount({
+        email: normalized,
+        fullName: displayName,
+        passwordHash,
+        updatedAt: new Date().toISOString(),
+      });
+    },
+    []
+  );
+
   const signInWithApi = useCallback(
     async (
       email: string,
       password: string,
       remember = true
     ): Promise<{ ok: boolean; mode: 'live' | 'demo'; error?: string }> => {
+      const normalized = email.trim().toLowerCase();
+      const localAcct = findLocalAccount(normalized);
+      const candidateHash = await hashCredential(normalized, password);
+
       try {
-        const result = await authApi.login(email, password);
+        const result = await authApi.login(normalized, password);
         storeTokens(result.tokens, remember);
         setBackendStatus('connected');
+        // Keep local credential hash synced so serverless cold starts never lock out valid users
+        saveLocalAccount({
+          email: normalized,
+          fullName: result.user.fullName,
+          passwordHash: candidateHash,
+          updatedAt: new Date().toISOString(),
+        });
         signIn(result.user.email, remember, result.user);
         return { ok: true, mode: 'live' };
       } catch (err) {
-        if (err instanceof ApiClientError && !err.isNetworkError) {
-          return { ok: false, mode: 'live', error: err.message };
+        const isNetErr = err instanceof ApiClientError ? err.isNetworkError : true;
+        const status = err instanceof ApiClientError ? err.status : 0;
+
+        // If user has a verified local account and password matches, NEVER lock them out
+        // due to a Vercel serverless /tmp SQLite cold-start wipe or brief timeout!
+        if (localAcct && localAcct.passwordHash === candidateHash) {
+          // Best-effort silent re-register on the fresh serverless instance
+          void authApi
+            .register({
+              fullName: localAcct.fullName,
+              email: normalized,
+              password,
+            })
+            .then((re) => {
+              storeTokens(re.tokens, remember);
+              setBackendStatus('connected');
+            })
+            .catch(() => {
+              // Stay signed in cleanly even if backend is temporarily unreachable
+            });
+
+          signIn(normalized, remember, {
+            id: `ET-${normalized.slice(0, 4).toUpperCase()}`,
+            fullName: localAcct.fullName,
+            email: normalized,
+            role: 'USER',
+          });
+          return { ok: true, mode: isNetErr ? 'demo' : 'live' };
         }
-        // Backend unreachable / unconfigured -> seamless Demo Mode fallback
+
+        // If local account exists and password hash does NOT match -> genuinely wrong password
+        if (localAcct && localAcct.passwordHash !== candidateHash) {
+          return { ok: false, mode: 'live', error: 'Incorrect password. Please try again.' };
+        }
+
+        // Backend rejected with 401 (wrong password or account lost across serverless redeploy)
+        if (!isNetErr && status === 401) {
+          return {
+            ok: false,
+            mode: 'live',
+            error:
+              'Invalid email or password. If you created your account before a server update, please sign up again or reset your password.',
+          };
+        }
+
+        if (!isNetErr) {
+          return {
+            ok: false,
+            mode: 'live',
+            error: err instanceof ApiClientError ? err.message : 'Authentication failed.',
+          };
+        }
+
+        // Network/timeout with no local account -> clear honest error (no sudden silent login!)
         setBackendStatus('demo');
-        signIn(email, remember);
-        return { ok: true, mode: 'demo' };
+        return {
+          ok: false,
+          mode: 'demo',
+          error: 'Unable to reach authentication server right now. Please try again in a moment.',
+        };
       }
     },
     [signIn]
@@ -281,18 +420,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: string;
       password: string;
     }): Promise<{ ok: boolean; mode: 'live' | 'demo'; error?: string }> => {
+      const normalized = payload.email.trim().toLowerCase();
+      const passwordHash = await hashCredential(normalized, payload.password);
+
       try {
-        const result = await authApi.register(payload);
+        const result = await authApi.register({ ...payload, email: normalized });
         storeTokens(result.tokens, true);
         setBackendStatus('connected');
+        saveLocalAccount({
+          email: normalized,
+          fullName: result.user.fullName,
+          passwordHash,
+          updatedAt: new Date().toISOString(),
+        });
         signUp({ fullName: result.user.fullName, email: result.user.email, backendUser: result.user });
         return { ok: true, mode: 'live' };
       } catch (err) {
         if (err instanceof ApiClientError && !err.isNetworkError) {
           return { ok: false, mode: 'live', error: err.message };
         }
+        // Save local credential so the user can always sign back in seamlessly
+        saveLocalAccount({
+          email: normalized,
+          fullName: payload.fullName.trim(),
+          passwordHash,
+          updatedAt: new Date().toISOString(),
+        });
         setBackendStatus('demo');
-        signUp({ fullName: payload.fullName, email: payload.email });
+        signUp({ fullName: payload.fullName, email: normalized });
         return { ok: true, mode: 'demo' };
       }
     },
@@ -339,8 +494,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUpWithApi,
       signOut,
       updateProfile,
+      recordLocalCredential,
     }),
-    [user, backendStatus, signIn, signInWithApi, signUp, signUpWithApi, signOut, updateProfile]
+    [user, backendStatus, signIn, signInWithApi, signUp, signUpWithApi, signOut, updateProfile, recordLocalCredential]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

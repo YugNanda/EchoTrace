@@ -95,7 +95,7 @@ async function request<T>(
     throw new ApiClientError('Backend API URL is not configured.', 0, 'NO_API_URL', true);
   }
 
-  const { auth = true, timeoutMs = 4500, headers, ...rest } = options;
+  const { auth = true, timeoutMs = 12000, headers, ...rest } = options;
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
 

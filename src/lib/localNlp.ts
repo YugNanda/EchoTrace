@@ -39,6 +39,9 @@ const LOCAL_RULES: LocalRule[] = [
       'rtgs', 'neft', 'imps', 'upi', 'gpay', 'phonepe', 'paytm', 'bank account',
       'account number', 'ifsc', 'qr code', 'scan qr', 'release payment',
       'escrow account', 'pay now', 'paise bhej', 'paise transfer', 'crypto', 'usdt',
+      'rupee', 'rupees', 'ruppe', 'ruppes', 'rupiya', 'get rid of',
+      'settle the matter', 'settle this matter', 'close this case',
+      'clear your name', 'drop the case', 'pay fine', 'pay penalty', 'bribe',
     ],
   },
   {
@@ -49,10 +52,13 @@ const LOCAL_RULES: LocalRule[] = [
     description: 'Uses legal threats, arrest claims, or authority intimidation.',
     phrases: [
       'arrest warrant', 'digital arrest', 'police', 'cbi', 'enforcement directorate',
-      'narcotics', 'customs', 'supreme court', 'cyber cell', 'fir registered',
-      'money laundering', 'illegal parcel', 'warrant issued', 'legal action',
-      'penalty', 'jail', 'prison', 'court order', 'audit escalation', 'falls on you',
-      'freeze your account', 'rbi compliance', 'income tax', 'raid',
+      'narcotics', 'narcotic', 'customs', 'supreme court', 'cyber cell',
+      'cyber help', 'cyber crime', 'cyber police', 'cyber dept', 'calling from cyber',
+      'fir registered', 'money laundering', 'illegal parcel', 'drug', 'drugs',
+      'contraband', 'airport', 'parcel', 'seized', 'caught', 'detained',
+      'confiscated', 'warrant issued', 'legal action', 'penalty', 'jail', 'prison',
+      'court order', 'audit escalation', 'falls on you', 'freeze your account',
+      'rbi compliance', 'income tax', 'raid',
     ],
   },
   {
@@ -143,6 +149,19 @@ export function analyzeLocalTranscript(payload: {
     }
   }
 
+  const amounts =
+    text.match(
+      /(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?|\b[\d,]+(?:\.\d+)?\s?(?:rupees?|ruppes?|rupiya|lakh|lac|crore|thousand)\b|\b(?:send|pay|transfer)\s+(?:₹|rs\.?|inr)?\s?[\d,]{3,}\b/gi
+    ) ?? [];
+
+  const codes = new Set(detectedPatterns.map((p) => p.code));
+  if (codes.has('THREATS_AND_COERCION') && codes.has('MONEY_TRANSFER_REQUEST')) {
+    totalWeight += 24;
+  }
+  if (codes.has('THREATS_AND_COERCION') && amounts.length > 0) {
+    totalWeight += 12;
+  }
+
   const riskScore = Math.min(98, Math.round(totalWeight * 0.92));
   const riskLevel =
     riskScore >= 75
@@ -153,7 +172,6 @@ export function analyzeLocalTranscript(payload: {
           ? 'Elevated'
           : 'Low';
 
-  const amounts = text.match(/(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?/gi) ?? [];
   const upiIds = text.match(/[\w.-]+@(?:okaxis|okicici|oksbi|okhdfcbank|ybl|ibl|axl|paytm|upi)/gi) ?? [];
   const phones = text.match(/(?:\+91[\s-]?)?[6-9]\d{9}/g) ?? [];
   const ifscCodes = text.match(/\b[A-Z]{4}0[A-Z0-9]{6}\b/g) ?? [];

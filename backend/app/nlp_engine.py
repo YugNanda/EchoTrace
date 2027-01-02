@@ -42,6 +42,10 @@ PATTERN_RULES: list[dict[str, Any]] = [
             "release payment", "clear the invoice", "escrow account", "pay now",
             "paise bhej", "paise transfer", "paisa chahiye", "cash chahiye",
             "scan kar", "bhej do", "transfer kar do", "crypto", "bitcoin", "usdt",
+            "rupee", "rupees", "ruppe", "ruppes", "rupiya", "get rid of",
+            "settle the matter", "settle this matter", "close this case",
+            "clear your name", "drop the case", "pay fine", "pay penalty",
+            "pay to release", "bribe", "send cash", "wire me",
         ],
     },
     {
@@ -52,12 +56,15 @@ PATTERN_RULES: list[dict[str, Any]] = [
         "description": "Uses legal threats, arrest claims, law-enforcement impersonation, or penalty intimidation.",
         "phrases": [
             "arrest warrant", "digital arrest", "police", "cbi", "enforcement directorate",
-            "narcotics", "customs", "supreme court", "cyber cell", "fir registered",
-            "money laundering", "illegal parcel", "drugs parcel", "fedex parcel",
-            "warrant issued", "legal action", "penalty", "jail", "prison", "court order",
-            "audit escalation", "falls on you", "freeze your account", "suspend your account",
-            "case darj", "thana", "inspector", "giraftar", "notice bhej", "rbi compliance",
-            "income tax", "raid",
+            "narcotics", "narcotic", "customs", "supreme court", "cyber cell",
+            "cyber help", "cyber crime", "cyber police", "cyber dept", "cyber department",
+            "calling from cyber", "fir registered", "money laundering", "illegal parcel",
+            "drugs parcel", "fedex parcel", "drug", "drugs", "contraband", "cocaine",
+            "mdma", "heroin", "airport", "parcel", "seized", "caught", "detained",
+            "confiscated", "warrant issued", "legal action", "penalty", "jail", "prison",
+            "court order", "audit escalation", "falls on you", "freeze your account",
+            "suspend your account", "case darj", "thana", "inspector", "giraftar",
+            "notice bhej", "rbi compliance", "income tax", "raid",
         ],
     },
     {
@@ -139,7 +146,8 @@ PATTERN_RULES: list[dict[str, Any]] = [
 
 AMOUNT_REGEX = re.compile(
     r"(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?(?:\s?(?:k|lakh|lac|crore|cr|thousand))?"
-    r"|\b\d+(?:\.\d+)?\s?(?:lakh|lac|crore|thousand)\b",
+    r"|\b[\d,]+(?:\.\d+)?\s?(?:lakh|lac|crore|thousand|rupees?|ruppes?|rupiya|rs\.?|inr)\b"
+    r"|\b(?:send|pay|transfer)\s+(?:₹|rs\.?|inr)?\s?[\d,]{3,}\b",
     re.IGNORECASE,
 )
 UPI_REGEX = re.compile(
@@ -372,8 +380,15 @@ def analyze_conversation(transcript: str) -> dict[str, Any]:
     if entities["urls"]:
         raw_score += 8
 
-    # Compound manipulation multiplier when multiple coercive tactics appear together
     codes = {p["code"] for p in detected_patterns}
+    # Classic extortion / digital-arrest / customs-drug-parcel combo boost:
+    # Threat + Financial request together is high-severity fraud even without urgency keywords.
+    if "THREATS_AND_COERCION" in codes and "MONEY_TRANSFER_REQUEST" in codes:
+        raw_score += 24
+    if "THREATS_AND_COERCION" in codes and entities["amounts"]:
+        raw_score += 12
+
+    # Compound manipulation multiplier when multiple coercive tactics appear together
     combo_signals = len(
         codes.intersection({
             "URGENCY_PRESSURE",

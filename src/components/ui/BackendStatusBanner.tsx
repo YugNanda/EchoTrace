@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Info, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 interface BackendStatusBannerProps {
@@ -18,22 +18,25 @@ export function BackendStatusBanner({
 }: BackendStatusBannerProps) {
   if (!online && error) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-et-warning/45 bg-et-warning/10 px-4 py-2.5 text-[12px]">
-        <span className="flex items-start gap-2 text-et-text">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-et-warning" aria-hidden="true" />
-          <span>
-            <strong>Offline Fallback Mode:</strong> {error} Showing local preview until the API
-            comes online.
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-et-border bg-et-surface px-4 py-2 text-[11.5px] text-et-text-secondary">
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <Info className="h-3.5 w-3.5 shrink-0 text-et-cyan" aria-hidden="true" />
+          <span className="truncate sm:whitespace-normal">
+            <strong className="text-et-text">Local Preview Mode</strong> · Running built-in
+            client-side demo &amp; rule engine. Connect the FastAPI backend via{' '}
+            <code className="font-mono text-[10.5px] text-et-cyan">VITE_RISK_API_BASE_URL</code>{' '}
+            for live persistence.
           </span>
         </span>
         {onRetry && (
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={onRetry}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            leftIcon={<RefreshCw className="h-3 w-3" />}
+            className="h-7 shrink-0 px-2.5 text-[11.5px]"
           >
-            Retry API
+            Reconnect
           </Button>
         )}
       </div>

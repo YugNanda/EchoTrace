@@ -1,0 +1,209 @@
+import type {
+  ConversationRecord,
+  DetectedPattern,
+  HighlightedSpan,
+} from '@/types/riskIntel';
+
+interface LocalRule {
+  code: string;
+  label: string;
+  category: string;
+  weight: number;
+  description: string;
+  phrases: string[];
+}
+
+const LOCAL_RULES: LocalRule[] = [
+  {
+    code: 'URGENCY_PRESSURE',
+    label: 'Urgent Money / Time Pressure',
+    category: 'urgency',
+    weight: 22,
+    description: 'Applies extreme time pressure to prevent verification.',
+    phrases: [
+      'urgent', 'urgently', 'immediately', 'right now', 'asap', 'hurry up',
+      'emergency', 'within 5 minutes', 'within 10 minutes', 'within 15 minutes',
+      'within 20 minutes', 'within 30 minutes', 'before cutoff', 'no time',
+      'last chance', 'account will be blocked', 'will be frozen', 'jaldi',
+      'turant', 'abhi ke abhi', 'abhi bhej', 'abhi transfer', 'fauran',
+    ],
+  },
+  {
+    code: 'MONEY_TRANSFER_REQUEST',
+    label: 'Direct Money / Payment Request',
+    category: 'financial',
+    weight: 24,
+    description: 'Requests an immediate UPI, wire, QR, or bank transfer.',
+    phrases: [
+      'send money', 'transfer money', 'transfer funds', 'wire transfer',
+      'rtgs', 'neft', 'imps', 'upi', 'gpay', 'phonepe', 'paytm', 'bank account',
+      'account number', 'ifsc', 'qr code', 'scan qr', 'release payment',
+      'escrow account', 'pay now', 'paise bhej', 'paise transfer', 'crypto', 'usdt',
+    ],
+  },
+  {
+    code: 'THREATS_AND_COERCION',
+    label: 'Threats / Digital Arrest / Authority Coercion',
+    category: 'threats',
+    weight: 26,
+    description: 'Uses legal threats, arrest claims, or authority intimidation.',
+    phrases: [
+      'arrest warrant', 'digital arrest', 'police', 'cbi', 'enforcement directorate',
+      'narcotics', 'customs', 'supreme court', 'cyber cell', 'fir registered',
+      'money laundering', 'illegal parcel', 'warrant issued', 'legal action',
+      'penalty', 'jail', 'prison', 'court order', 'audit escalation', 'falls on you',
+      'freeze your account', 'rbi compliance', 'income tax', 'raid',
+    ],
+  },
+  {
+    code: 'EMOTIONAL_MANIPULATION',
+    label: 'Emotional Manipulation / Distress',
+    category: 'emotional',
+    weight: 21,
+    description: 'Triggers fear, panic, guilt, or distress to override judgment.',
+    phrases: [
+      'accident', 'hospital', 'icu', 'surgery', 'operation', 'bleeding',
+      'kidnap', 'kidnapped', 'in danger', 'help me', 'save me', 'scared',
+      'bail', 'stranded', 'hurt badly', 'trust me', 'life is at risk',
+      'mushkil', 'madad karo', 'bachao', 'doctor ne kaha',
+    ],
+  },
+  {
+    code: 'SECRECY_ISOLATION',
+    label: 'Secrecy & Isolation Tactic',
+    category: 'secrecy',
+    weight: 22,
+    description: 'Discourages consulting family, finance, or hanging up.',
+    phrases: [
+      "don't tell anyone", 'do not tell', 'keep this confidential', 'keep it secret',
+      'nobody should know', 'do not loop in', "don't hang up", 'do not disconnect',
+      'stay on the line', 'stay on video call', "don't tell finance", 'between us',
+      'kisi ko mat batana', 'phone mat kaatna', 'chupchap', 'confidential',
+    ],
+  },
+  {
+    code: 'CREDENTIAL_OR_OTP_THEFT',
+    label: 'OTP / PIN / Remote Access Theft',
+    category: 'credential',
+    weight: 28,
+    description: 'Requests OTP, UPI PIN, CVV, Aadhaar, or screen-sharing apps.',
+    phrases: [
+      'otp', 'one time password', 'upi pin', 'mpin', 'cvv', 'card number',
+      'anydesk', 'teamviewer', 'rustdesk', 'screen share', 'share screen',
+      'share the code', 'verification code', 'kyc update', 'aadhaar', 'pan card',
+    ],
+  },
+];
+
+export function analyzeLocalTranscript(payload: {
+  transcript: string;
+  callerLabel: string;
+  channel: string;
+}): ConversationRecord {
+  const text = payload.transcript;
+  const lower = text.toLowerCase();
+  const detectedPatterns: DetectedPattern[] = [];
+  const highlightedSpans: HighlightedSpan[] = [];
+  const categoryScores: Record<string, number> = {};
+
+  let totalWeight = 0;
+
+  for (const rule of LOCAL_RULES) {
+    const matchedPhrases: string[] = [];
+    for (const phrase of rule.phrases) {
+      const idx = lower.indexOf(phrase);
+      if (idx !== -1) {
+        matchedPhrases.push(phrase);
+        highlightedSpans.push({
+          start: idx,
+          end: idx + phrase.length,
+          text: text.slice(idx, idx + phrase.length),
+          code: rule.code,
+          label: rule.label,
+          category: rule.category,
+          weight: rule.weight,
+        });
+      }
+    }
+
+    if (matchedPhrases.length > 0) {
+      const contribution = Math.min(35, rule.weight + (matchedPhrases.length - 1) * 4);
+      totalWeight += contribution;
+      categoryScores[rule.category] = Math.min(100, contribution * 3);
+      detectedPatterns.push({
+        code: rule.code,
+        label: rule.label,
+        category: rule.category,
+        severity: rule.weight >= 24 ? 'High' : 'Medium',
+        scoreContribution: contribution,
+        matchedPhrases,
+        matchCount: matchedPhrases.length,
+        description: rule.description,
+      });
+    }
+  }
+
+  const riskScore = Math.min(98, Math.round(totalWeight * 0.92));
+  const riskLevel =
+    riskScore >= 75
+      ? 'Critical'
+      : riskScore >= 50
+        ? 'High'
+        : riskScore >= 25
+          ? 'Elevated'
+          : 'Low';
+
+  const amounts = text.match(/(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d+)?/gi) ?? [];
+  const upiIds = text.match(/[\w.-]+@(?:okaxis|okicici|oksbi|okhdfcbank|ybl|ibl|axl|paytm|upi)/gi) ?? [];
+  const phones = text.match(/(?:\+91[\s-]?)?[6-9]\d{9}/g) ?? [];
+  const ifscCodes = text.match(/\b[A-Z]{4}0[A-Z0-9]{6}\b/g) ?? [];
+  const urls = text.match(/https?:\/\/\S+/gi) ?? [];
+
+  const verdict =
+    riskLevel === 'Critical'
+      ? 'High-confidence social engineering pattern detected — pause and verify independently.'
+      : riskLevel === 'High'
+        ? 'Elevated persuasion and payment-pressure markers detected.'
+        : riskLevel === 'Elevated'
+          ? 'Some caution signals present; confirm caller identity before acting.'
+          : 'No strong fraud-script markers detected in this transcript.';
+
+  const now = new Date();
+  return {
+    id: `LOC-NLP-${Math.floor(1000 + Math.random() * 9000)}`,
+    callerLabel: payload.callerLabel,
+    channel: payload.channel,
+    transcript: text,
+    createdAt: now.toISOString(),
+    displayTime: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ' IST',
+    analysis: {
+      riskScore,
+      riskLevel,
+      verdict,
+      categoryScores,
+      detectedPatterns,
+      highlightedSpans: highlightedSpans.sort((a, b) => a.start - b.start),
+      modusOperandiTags: detectedPatterns.map((p) => p.label),
+      extractedEntities: {
+        amounts,
+        upiIds,
+        phones,
+        ifscCodes,
+        bankAccounts: [],
+        urls,
+      },
+      explanations: detectedPatterns.map(
+        (p) => `${p.label} matched (${p.matchedPhrases.slice(0, 3).join(', ')})`
+      ),
+      recommendedActions:
+        riskScore >= 50
+          ? [
+              'Disconnect and call back using an independently saved phone number.',
+              'Never share OTPs, UPI PINs, or install screen-sharing apps.',
+              'If funds were sent, dial 1930 immediately and report on cybercrime.gov.in.',
+            ]
+          : ['Confirm caller identity before sharing sensitive details or sending payments.'],
+    },
+  };
+}
+

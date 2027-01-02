@@ -22,6 +22,7 @@ import { ROUTES } from '@/constants';
 import { LIVE_SIMULATION_FLAGS } from '@/data/mockPhase2';
 import { useToast } from '@/hooks/useToast';
 import { riskApi } from '@/lib/riskApi';
+import { analyzeLocalTranscript } from '@/lib/localNlp';
 import type {
   ConversationPreset,
   ConversationRecord,
@@ -212,13 +213,25 @@ export function LiveProtectionPage() {
         title: `Conversation Risk: ${record.analysis.riskScore}/100 (${record.analysis.riskLevel})`,
         description: `${record.analysis.detectedPatterns.length} manipulation pattern(s) identified.`,
       });
-    } catch (err) {
+    } catch {
+      const localRecord = analyzeLocalTranscript({
+        transcript: text,
+        callerLabel: override?.callerLabel ?? callerLabel,
+        channel: override?.channel ?? channel,
+      });
       setOnline(false);
-      setApiError(err instanceof Error ? err.message : 'Analysis failed');
+      setApiError('preview');
+      setResult(localRecord);
+      setHistory((prev) => [localRecord, ...prev.filter((i) => i.id !== localRecord.id)].slice(0, 10));
       pushToast({
-        variant: 'critical',
-        title: 'NLP Engine unreachable',
-        description: err instanceof Error ? err.message : 'Start FastAPI backend to analyze.',
+        variant:
+          localRecord.analysis.riskScore >= 75
+            ? 'critical'
+            : localRecord.analysis.riskScore >= 50
+              ? 'warning'
+              : 'info',
+        title: `Risk: ${localRecord.analysis.riskScore}/100 (${localRecord.analysis.riskLevel})`,
+        description: `Local rule engine found ${localRecord.analysis.detectedPatterns.length} pattern(s).`,
       });
     } finally {
       setAnalyzing(false);

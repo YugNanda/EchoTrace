@@ -54,3 +54,16 @@ export const env = {
   RISK_HOLD_THRESHOLD: Number(process.env.RISK_HOLD_THRESHOLD) || 60,
   RISK_BLOCK_THRESHOLD: Number(process.env.RISK_BLOCK_THRESHOLD) || 80,
 };
+
+if (env.IS_PROD) {
+  if (
+    env.JWT_ACCESS_SECRET.includes('fallback') ||
+    env.JWT_REFRESH_SECRET.includes('fallback') ||
+    env.JWT_ACCESS_SECRET.includes('change_me') ||
+    env.JWT_REFRESH_SECRET.includes('change_me')
+  ) {
+    console.warn(
+      '[SECURITY WARNING] Using default JWT secrets in production. Set strong JWT_ACCESS_SECRET and JWT_REFRESH_SECRET env vars.'
+    );
+  }
+}

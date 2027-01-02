@@ -99,22 +99,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(() => loadStoredUser());
   const [backendStatus, setBackendStatus] = useState<BackendStatus>('checking');
 
-  // Probe live backend health once on startup
-  useEffect(() => {
-    let active = true;
-    healthApi
-      .check()
-      .then(() => {
-        if (active) setBackendStatus('connected');
-      })
-      .catch(() => {
-        if (active) setBackendStatus('demo');
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const persistUser = useCallback((profile: UserProfile | null, remember = true) => {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
@@ -127,6 +111,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Ignore storage quota issues
     }
   }, []);
+
+  // Probe live backend health once on startup and drop stale JWT tokens on 401
+  useEffect(() => {
+    let active = true;
+    healthApi
+      .check()
+      .then(async () => {
+        if (!active) return;
+        setBackendStatus('connected');
+        const tokens = getStoredTokens();
+        if (tokens?.accessToken) {
+          try {
+            const me = await authApi.me();
+            if (active) {
+              const remembered = Boolean(window.localStorage.getItem(STORAGE_KEY));
+              const mapped = mapBackendUser(me);
+              setUser(mapped);
+              persistUser(mapped, remembered);
+            }
+          } catch (err) {
+            if (err instanceof ApiClientError && err.status === 401 && tokens.refreshToken) {
+              try {
+                const refreshed = await authApi.refresh(tokens.refreshToken);
+                const remembered = Boolean(window.localStorage.getItem(STORAGE_KEY));
+                storeTokens(refreshed.tokens, remembered);
+              } catch {
+                storeTokens(null);
+              }
+            } else if (err instanceof ApiClientError && err.status === 401) {
+              storeTokens(null);
+            }
+          }
+        }
+      })
+      .catch(() => {
+        if (active) setBackendStatus('demo');
+      });
+    return () => {
+      active = false;
+    };
+  }, [persistUser]);
 
   const signIn = useCallback(
     (email: string, remember = true, backendUser?: BackendUser): UserProfile => {

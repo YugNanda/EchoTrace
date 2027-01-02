@@ -156,6 +156,13 @@ export const authApi = {
 
   me: () => request<BackendUser>('/auth/me', { method: 'GET' }),
 
+  refresh: (refreshToken: string) =>
+    request<{ tokens: AuthTokens }>('/auth/refresh', {
+      method: 'POST',
+      auth: false,
+      body: JSON.stringify({ refreshToken }),
+    }),
+
   logout: (refreshToken?: string) =>
     request<void>('/auth/logout', {
       method: 'POST',
@@ -241,3 +248,4 @@ export const cyberCellApi = {
   overview: () => request<Record<string, unknown>>('/cyber-cell/dashboard/overview'),
   graph: () => request<Record<string, unknown>>('/cyber-cell/graph/links'),
 };
+

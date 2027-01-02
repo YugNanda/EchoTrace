@@ -83,7 +83,8 @@ export function LoginPage() {
     action: () => Promise<{ ok: boolean; mode: 'live' | 'demo'; error?: string }>,
     successTitle: string,
     liveDesc: string,
-    demoDesc: string
+    demoDesc: string,
+    onError?: (message: string) => void
   ) => {
     setIsScrambling(true);
 
@@ -94,12 +95,14 @@ export function LoginPage() {
       setIsResetting(false);
 
       if (!outcome.ok) {
-        setErrors({ password: outcome.error || 'Authentication failed.' });
+        const msg = outcome.error || 'Authentication failed.';
+        if (onError) onError(msg);
+        else setErrors({ password: msg });
         setScrambleLabel('Sign In');
         pushToast({
           variant: 'critical',
-          title: 'Sign-in failed',
-          description: outcome.error || 'Check your email and password.',
+          title: 'Authentication failed',
+          description: msg,
         });
         return;
       }
@@ -196,16 +199,22 @@ export function LoginPage() {
 
     try {
       const res = await authApi.forgotPassword(resetEmail);
-      const code = res.devOtp || generateSixDigitCode();
-      setGeneratedCode(code);
       setEnteredCode('');
-      pushToast({
-        variant: 'info',
-        title: res.devOtp ? '6-digit OTP issued (Backend)' : 'OTP request dispatched',
-        description: res.devOtp
-          ? 'Copy the single 6-digit code shown inline.'
-          : res.message,
-      });
+      if (res.devOtp) {
+        setGeneratedCode(res.devOtp);
+        pushToast({
+          variant: 'info',
+          title: '6-digit OTP issued (Backend)',
+          description: 'Copy the single 6-digit code shown inline.',
+        });
+      } else {
+        setGeneratedCode(null);
+        pushToast({
+          variant: res.sent ? 'info' : 'warning',
+          title: res.sent ? 'Check your email for OTP' : 'OTP request processed',
+          description: res.message,
+        });
+      }
     } catch (err) {
       if (err instanceof ApiClientError && !err.isNetworkError) {
         setResetErrors({ email: err.message });
@@ -278,6 +287,11 @@ export function LoginPage() {
           setResetErrors({ code: err.message });
           return;
         }
+        pushToast({
+          variant: 'warning',
+          title: 'Backend unreachable',
+          description: 'Continuing reset flow in Demo Mode.',
+        });
       }
     }
 
@@ -288,7 +302,8 @@ export function LoginPage() {
       () => signInWithApi(resetEmail, newPassword, rememberMe),
       'Password reset complete',
       'Password updated on backend and signed in.',
-      'Password reset simulated — signed in to Demo Mode.'
+      'Password reset simulated — signed in to Demo Mode.',
+      (msg) => setResetErrors({ code: msg })
     );
   };
 
